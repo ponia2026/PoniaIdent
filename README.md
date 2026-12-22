@@ -6,7 +6,7 @@ Point it at a ROM folder and it tells you what each set actually is, which emula
 missing or come from a different romset version. Identification is content-based (SHA1 or CRC32 + size over every file
 inside the archive), so renamed folders and localized file names do not break it.
 
-Independent commercial product. It ships no emulator cores and no ROMs, and it is not part of the PoniaEmu project.
+Ships no emulator cores and no ROMs, and it is not part of the PoniaEmu project.
 
 ## Status
 
@@ -15,7 +15,14 @@ tracked in this repository.
 
 ## Licensing
 
-Copyright (c) 2026 Ponia. All rights reserved.
+Dual-licensed: **GPL-3.0-or-later** for open-source use, or a **commercial license** for closed products and paid
+distributions.
 
-Distribution and source terms will be published before the first public build. Nothing in this repository is licensed
-for reuse yet.
+- `LICENSING.md` - which option applies, the header every source file must carry, contribution policy
+- `LICENSE` - full text of GPL-3.0-or-later
+- `LICENSE-COMMERCIAL.md` - commercial terms and how to obtain one
+- `NOTICE.md` - third-party components, and what is never included
+
+SPDX-License-Identifier: `GPL-3.0-or-later OR LicenseRef-Ponia-Commercial`
+
+Copyright (c) 2026 Ponia.
