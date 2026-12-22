@@ -1,0 +1,437 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Ponia-Commercial
+// Copyright (c) 2026 Ponia
+#include "poniaident/identify.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <filesystem>
+#include <memory>
+#include <unordered_map>
+#include <unordered_set>
+
+#include "core_rules.h"
+#include "dat_index.h"
+#include "dat_reader.h"
+#include "zip_reader.h"
+
+namespace poniaident {
+namespace {
+
+std::string to_lower_copy(std::string text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return text;
+}
+
+std::string file_stem(const std::string& path) {
+    const std::size_t slash = path.find_last_of("/\\");
+    std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
+    const std::size_t dot = name.find_last_of('.');
+    if (dot != std::string::npos && dot > 0) name.resize(dot);
+    return name;
+}
+
+std::string lower_extension(const std::filesystem::path& path) {
+    std::string ext = path.extension().string();
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return ext;
+}
+
+std::uint64_t rom_key(std::uint64_t size, std::uint32_t crc) {
+    return (size << 32) | static_cast<std::uint64_t>(crc);
+}
+
+// Score = how complete the set is (70%) and how much of the archive belongs to it (30%).
+double score_of(double completeness, double purity) {
+    return 0.7 * completeness + 0.3 * purity;
+}
+
+Confidence confidence_of(double score, double completeness) {
+    if (score >= 0.95 && completeness >= 0.95) return Confidence::certain;
+    if (score >= 0.70) return Confidence::probable;
+    if (score >= 0.35) return Confidence::weak;
+    return Confidence::unknown;
+}
+
+// The displayed score stays honest; ranking adds two small, deterministic nudges so the
+// result is stable rather than depending on which dat happened to be scanned first.
+//   name match  : an archive called coh3002c.zip is coh3002c before it is a shared bios set
+//   dat order   : when two dats describe the same game, the one loaded first wins the tie
+using RomPool = std::unordered_map<std::string, std::unordered_set<std::uint64_t>>;
+
+bool set_defines_rom(const SetDef& set, const std::string& name) {
+    for (const RomDef& rom : set.roms) {
+        if (rom.name == name) return true;
+    }
+    return false;
+}
+
+// Reads the central directory of every zip in a folder. No rom is decompressed, so this is
+// cheap even for a folder of a thousand archives, and it is what lets a set see the parent
+// and bios zips that sit next to it.
+RomPool load_rom_pool(const std::filesystem::path& folder) {
+    RomPool pool;
+    std::error_code ec;
+    std::filesystem::directory_iterator iterator(folder, ec);
+    if (ec) return pool;
+    for (const std::filesystem::directory_entry& entry : iterator) {
+        if (lower_extension(entry.path()) != ".zip") continue;
+        std::error_code file_ec;
+        if (!entry.is_regular_file(file_ec)) continue;
+        ZipArchive archive;
+        std::string err;
+        if (!read_zip(entry.path().string(), archive, err)) continue;
+        std::unordered_set<std::uint64_t>& keys = pool[to_lower_copy(file_stem(entry.path().string()))];
+        keys.reserve(archive.entries.size() * 2);
+        for (const ZipEntry& item : archive.entries) {
+            if (item.size == 0) continue;
+            keys.insert(rom_key(item.size, item.crc));
+        }
+    }
+    return pool;
+}
+
+RomLookup make_lookup(const RomPool& pool) {
+    return [&pool](const std::string& provider_set, const RomDef& rom, std::string& from) {
+        if (!rom.has_crc) return false;
+        const auto it = pool.find(to_lower_copy(provider_set));
+        if (it == pool.end()) return false;
+        if (it->second.count(rom_key(rom.size, rom.crc)) == 0) return false;
+        from = provider_set + ".zip";
+        return true;
+    };
+}
+
+constexpr double kNameMatchBonus = 0.10;
+constexpr double kDatOrderBonus = 1e-6;
+constexpr int kAncestorDepth = 4;
+
+}  // namespace
+
+const char* to_string(Confidence value) {
+    switch (value) {
+        case Confidence::certain: return "certain";
+        case Confidence::probable: return "probable";
+        case Confidence::weak: return "weak";
+        default: return "unknown";
+    }
+}
+
+struct Identifier::Impl {
+    struct Loaded {
+        std::unique_ptr<DatIndex> index;
+        std::string core;
+    };
+
+    std::vector<Loaded> dats;
+    std::size_t total_sets = 0;
+
+    // set name -> driver file, filled from every dat that carries one. This is what lets a
+    // dat whose driver field is missing or spelled differently still say "this is PGM".
+    struct DriverRef {
+        std::string sourcefile;
+        std::string from_core;
+    };
+    std::unordered_map<std::string, DriverRef> driver_by_name;
+
+    void index_drivers(const DatIndex& index, const std::string& core) {
+        for (std::size_t i = 0; i < index.set_count(); ++i) {
+            const SetDef* set = index.set_at(i);
+            if (!set || set->sourcefile.empty()) continue;
+            if (driver_by_name.find(set->name) == driver_by_name.end()) {
+                driver_by_name.emplace(set->name, DriverRef{set->sourcefile, core});
+            }
+        }
+    }
+
+    DriverRef find_driver(const SetDef& set) const {
+        auto it = driver_by_name.find(set.name);
+        if (it != driver_by_name.end()) return it->second;
+        if (!set.parent.empty()) {
+            it = driver_by_name.find(set.parent);
+            if (it != driver_by_name.end()) return it->second;
+        }
+        if (!set.romof.empty()) {
+            it = driver_by_name.find(set.romof);
+            if (it != driver_by_name.end()) return it->second;
+        }
+        return DriverRef{};
+    }
+};
+
+Identifier::Identifier() : impl_(new Impl()) {}
+
+Identifier::~Identifier() { delete impl_; }
+
+bool Identifier::load_dat(const std::string& path, std::string& err) {
+    std::vector<SetDef> sets;
+    if (!read_dat(path, sets, err)) return false;
+
+    Impl::Loaded loaded;
+    loaded.index.reset(new DatIndex());
+    loaded.index->build(sets);
+    loaded.core = core_from_dat_path(path);
+
+    impl_->total_sets += loaded.index->set_count();
+    impl_->index_drivers(*loaded.index, loaded.core);
+    impl_->dats.push_back(std::move(loaded));
+    return true;
+}
+
+std::size_t Identifier::set_count() const { return impl_->total_sets; }
+
+std::vector<std::string> Identifier::dats() const {
+    std::vector<std::string> out;
+    out.reserve(impl_->dats.size());
+    for (const Impl::Loaded& loaded : impl_->dats) out.push_back(loaded.core);
+    return out;
+}
+
+bool Identifier::identify(const std::string& archive_path, Identification& out,
+                          std::string& err) const {
+    // A split romset is only complete together with the parent and bios zips next to it, so the
+    // default answer already looks at the folder. A caller that scans many archives passes its
+    // own pool instead, to avoid reading the same directory once per archive.
+    std::filesystem::path folder = std::filesystem::path(archive_path).parent_path();
+    if (folder.empty()) folder = ".";
+    const RomPool pool = load_rom_pool(folder);
+    return identify(archive_path, out, err, make_lookup(pool));
+}
+
+bool Identifier::identify(const std::string& archive_path, Identification& out, std::string& err,
+                          const RomLookup& lookup) const {
+    out = Identification();
+    out.path = archive_path;
+
+    ZipArchive archive;
+    if (!read_zip(archive_path, archive, err)) return false;
+    out.entry_count = archive.entries.size();
+    if (archive.entries.empty()) return true;
+
+    const std::string stem = file_stem(archive_path);
+
+    std::vector<Candidate> candidates;
+    for (std::size_t dat_rank = 0; dat_rank < impl_->dats.size(); ++dat_rank) {
+        const DatIndex& index = *impl_->dats[dat_rank].index;
+        const std::string& dat_core = impl_->dats[dat_rank].core;
+
+        const std::vector<DatIndex::Hit> hits = index.match(archive);
+        for (const DatIndex::Hit& hit : hits) {
+            const SetDef* set = index.set_at(hit.set);
+            if (!set || set->roms.empty()) continue;
+
+            // A hit built only from shared hardware files (bios, pal, sound roms) names the
+            // hardware, not the game. That is still a useful answer when the dat itself calls
+            // the set a bios; for a game it means the archive is something else entirely.
+            if (hit.identifying == 0 && !set->is_bios) continue;
+
+            // The dat may not describe the driver (or spell it the other way); another loaded
+            // dat that knows the same set name fills that in. No guessing involved.
+            std::string driver = set->sourcefile;
+            std::string driver_from;
+            if (driver.empty()) {
+                const Impl::DriverRef ref = impl_->find_driver(*set);
+                driver = ref.sourcefile;
+                driver_from = ref.from_core;
+            }
+
+            Candidate candidate;
+            candidate.set = set->name;
+            candidate.matched = hit.matched;
+            candidate.identifying = hit.identifying;
+            candidate.bios = set->is_bios;
+            candidate.expected = set->roms.size();
+            candidate.name_match = set->name == stem;
+
+            // Split romsets keep the parent's and the bios' files in their own zips. A rom that
+            // is missing here but shipped by an ancestor set in the same folder is not missing.
+            std::size_t present = 0;
+            // Bios zips ship several revisions of the same file and a game set usually needs
+            // only one of them, so a bios rom that the folder's bios zip does not carry at that
+            // exact revision must not make a usable set look broken. Bios roms only count
+            // against the set when the bios zip is missing altogether.
+            std::size_t bios_expected = 0;
+            std::size_t bios_present = 0;
+            std::vector<std::string> bios_missing;
+            std::vector<std::string> inherited_from;
+            for (std::size_t r = 0; r < set->roms.size(); ++r) {
+                if (hit.rom_matched[r]) {
+                    ++present;
+                    continue;
+                }
+                if (!lookup) {
+                    candidate.missing.push_back(set->roms[r].name);
+                    continue;
+                }
+
+                bool borrowed = false;
+                const SetDef* current = set;
+                for (int depth = 0; depth < kAncestorDepth && current; ++depth) {
+                    const std::string next =
+                        !current->parent.empty() ? current->parent : current->romof;
+                    if (next.empty()) break;
+                    const SetDef* ancestor = index.find(next);
+                    if (!ancestor) break;
+
+                    std::string from;
+                    if (lookup(next, set->roms[r], from)) {
+                        ++candidate.inherited;
+                        ++present;
+                        if (ancestor->is_bios) {
+                            ++bios_expected;
+                            ++bios_present;
+                        }
+                        if (std::find(inherited_from.begin(), inherited_from.end(), from) ==
+                            inherited_from.end()) {
+                            inherited_from.push_back(from);
+                        }
+                        borrowed = true;
+                        break;
+                    }
+                    current = ancestor;
+                }
+                if (borrowed) continue;
+
+                // Not in this zip and not in the folder: is it a bios file at all?
+                bool is_bios_rom = false;
+                const SetDef* walk = set;
+                for (int depth = 0; depth < kAncestorDepth && walk; ++depth) {
+                    const std::string next =
+                        !walk->parent.empty() ? walk->parent : walk->romof;
+                    if (next.empty()) break;
+                    const SetDef* ancestor = index.find(next);
+                    if (!ancestor) break;
+                    if (ancestor->is_bios && set_defines_rom(*ancestor, set->roms[r].name)) {
+                        is_bios_rom = true;
+                        break;
+                    }
+                    walk = ancestor;
+                }
+                if (is_bios_rom) {
+                    ++bios_expected;
+                    bios_missing.push_back(set->roms[r].name);
+                } else {
+                    candidate.missing.push_back(set->roms[r].name);
+                }
+            }
+            candidate.inherited_from = std::move(inherited_from);
+
+            if (bios_present > 0 && candidate.expected > bios_expected) {
+                // The bios zip is there; the revision differences are not a defect.
+                candidate.expected -= bios_expected;
+                present -= bios_present;
+            } else {
+                // No usable bios zip: report it, that is what the user has to fix.
+                for (std::string& name : bios_missing) candidate.missing.push_back(std::move(name));
+            }
+
+            candidate.completeness = candidate.expected == 0
+                                         ? 1.0
+                                         : static_cast<double>(present) /
+                                               static_cast<double>(candidate.expected);
+            candidate.purity = static_cast<double>(hit.matched_entries) /
+                               static_cast<double>(archive.entries.size());
+            candidate.score = score_of(candidate.completeness, candidate.purity);
+            candidate.rank_score = candidate.score +
+                                   (candidate.name_match ? kNameMatchBonus : 0.0) -
+                                   kDatOrderBonus * static_cast<double>(dat_rank);
+            candidate.confidence = confidence_of(candidate.score, candidate.completeness);
+
+            candidate.system = "";
+            const CoreSuggestion suggestion = suggest_core(driver, driver_from, dat_core);
+            candidate.system = suggestion.system;
+            candidate.core = suggestion.core;
+            candidate.core_reason = suggestion.reason;
+
+            candidates.push_back(std::move(candidate));
+        }
+    }
+
+    // The same set name can be described by several dats, each with its own rom list (a MAME
+    // and an FBNeo dat differ in file names and splits). Keep the definition that matches this
+    // archive best; the dat order only decides when two definitions match equally well.
+    {
+        std::unordered_map<std::string, std::size_t> best_by_name;
+        std::vector<Candidate> kept;
+        kept.reserve(candidates.size());
+        for (Candidate& candidate : candidates) {
+            const auto it = best_by_name.find(candidate.set);
+            if (it == best_by_name.end()) {
+                best_by_name.emplace(candidate.set, kept.size());
+                kept.push_back(std::move(candidate));
+                continue;
+            }
+            Candidate& current = kept[it->second];
+            if (candidate.score > current.score + 1e-9 ||
+                (candidate.score > current.score - 1e-9 && candidate.rank_score > current.rank_score)) {
+                current = std::move(candidate);
+            }
+        }
+        candidates = std::move(kept);
+    }
+
+    // An archive whose own name is the set name, and which holds every file that set needs, is
+    // that set. A merged pack named viewpoin.zip carries the parent's files too, which makes the
+    // parent score higher on purity alone; the name plus a complete set still settles it.
+    auto tier_of = [](const Candidate& candidate) {
+        const bool complete = candidate.completeness >= 1.0 - 1e-9;
+        if (complete && candidate.name_match) return 2;
+        return complete ? 1 : 0;
+    };
+
+    std::sort(candidates.begin(), candidates.end(), [&tier_of](const Candidate& a, const Candidate& b) {
+        const int tier_a = tier_of(a);
+        const int tier_b = tier_of(b);
+        if (tier_a != tier_b) return tier_a > tier_b;
+        if (a.rank_score != b.rank_score) return a.rank_score > b.rank_score;
+        if (a.score != b.score) return a.score > b.score;
+        if (a.matched != b.matched) return a.matched > b.matched;
+        if (a.missing.size() != b.missing.size()) return a.missing.size() < b.missing.size();
+        return a.set < b.set;
+    });
+    if (candidates.size() > 3) candidates.resize(3);
+
+    if (!candidates.empty()) out.dat_core = candidates.front().core;
+    out.candidates = std::move(candidates);
+    return true;
+}
+
+bool Identifier::scan_folder(const std::string& folder, std::vector<Identification>& out,
+                             std::vector<std::string>& errors, bool inherit) const {
+    namespace fs = std::filesystem;
+
+    std::error_code ec;
+    fs::directory_iterator iterator(folder, ec);
+    if (ec) {
+        errors.push_back("cannot read folder: " + ec.message());
+        return false;
+    }
+
+    std::vector<fs::path> archives;
+    for (const fs::directory_entry& entry : iterator) {
+        if (lower_extension(entry.path()) != ".zip") continue;
+        std::error_code file_ec;
+        if (entry.is_regular_file(file_ec)) archives.push_back(entry.path());
+    }
+    std::sort(archives.begin(), archives.end());
+
+    // One pass over the central directories is cheap and lets every set see its ancestors.
+    const RomPool pool = inherit ? load_rom_pool(folder) : RomPool();
+    const RomLookup lookup = inherit ? make_lookup(pool) : RomLookup();
+
+    out.clear();
+    for (const fs::path& path : archives) {
+        Identification identification;
+        std::string err;
+        if (!identify(path.string(), identification, err, lookup)) {
+            errors.push_back(path.string() + ": " + err);
+            continue;
+        }
+        out.push_back(std::move(identification));
+    }
+    return true;
+}
+
+}  // namespace poniaident
