@@ -1,0 +1,13 @@
+# Local design and handoff notes stay on the working machine
+docs/*.md
+
+# Build output
+build*/
+out/
+dist/
+
+# Editor and OS noise
+*.swp
+*~
+Thumbs.db
+.DS_Store
