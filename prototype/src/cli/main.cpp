@@ -57,13 +57,27 @@ std::string json_array(const std::vector<std::string>& values) {
     return out;
 }
 
+std::string json_needs(const std::vector<poniaident::Candidate::MissingGroup>& groups) {
+    std::string out = "[";
+    for (std::size_t i = 0; i < groups.size(); ++i) {
+        if (i) out += ',';
+        out += "{\"set\":\"";
+        out += json_escape(groups[i].set);
+        out += "\",\"missing\":";
+        out += std::to_string(groups[i].count);
+        out += groups[i].bios ? ",\"bios\":true}" : ",\"bios\":false}";
+    }
+    out += ']';
+    return out;
+}
+
 void print_candidate_json(const poniaident::Candidate& candidate) {
     std::printf(
         "{\"set\":\"%s\",\"system\":\"%s\",\"core\":\"%s\",\"core_reason\":\"%s\","
         "\"confidence\":\"%s\",\"score\":%.4f,\"completeness\":%.4f,\"purity\":%.4f,"
         "\"name_match\":%s,\"bios\":%s,\"matched\":%zu,\"identifying\":%zu,"
         "\"expected\":%zu,\"inherited\":%zu,\"inherited_from\":%s,"
-        "\"missing\":%s}",
+        "\"missing\":%s,\"needs\":%s}",
         json_escape(candidate.set).c_str(), json_escape(candidate.system).c_str(),
         json_escape(candidate.core).c_str(), json_escape(candidate.core_reason).c_str(),
         poniaident::to_string(candidate.confidence), candidate.score, candidate.completeness,
@@ -71,7 +85,7 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         candidate.bios ? "true" : "false", candidate.matched, candidate.identifying,
         candidate.expected, candidate.inherited,
         json_array(candidate.inherited_from).c_str(),
-        json_array(candidate.missing).c_str());
+        json_array(candidate.missing).c_str(), json_needs(candidate.needs).c_str());
 }
 
 void print_json(const std::vector<poniaident::Identification>& results,
@@ -131,6 +145,13 @@ void print_human(const std::vector<poniaident::Identification>& results, bool sh
         if (!best.missing.empty()) {
             detail += "  (-" + std::to_string(best.missing.size()) + "/" +
                       std::to_string(best.expected) + ")";
+            // Say which zip is missing, not just how many files: "needs 1944.zip: 21" is
+            // something the user can act on, "-21/24" is not.
+            for (const poniaident::Candidate::MissingGroup& group : best.needs) {
+                if (group.set == best.set) continue;
+                detail += "  needs " + group.set + ".zip:" + std::to_string(group.count);
+                if (group.bios) detail += " (bios)";
+            }
         }
 
         char score[16];

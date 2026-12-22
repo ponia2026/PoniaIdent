@@ -181,11 +181,16 @@ assert zeta["inherited"] == 1, zeta
 assert zeta["missing"] == [], zeta
 assert zeta["confidence"] == "certain", zeta
 
-# eta needs a bios zip that is not there, so the bios rom stays in the missing list.
+# eta needs a bios zip that is not there, so the bios rom stays in the missing list, and
+# the engine names the zip the user has to add instead of only counting files.
 eta = best("eta.zip")
 assert eta["set"] == "eta", eta
 assert "mb1.bin" in eta["missing"], eta
 assert eta["confidence"] != "certain", eta
+assert {"set": "gonebios", "missing": 1, "bios": True} in eta["needs"], eta
+
+# A certain result carries no to-do list: there is nothing to act on.
+assert alpha["needs"] == [], alpha
 
 # omega.zip is a merged clone pack: alpha's files are in it, and both alpha and omega look
 # complete. The archive name plus a complete set has to settle it, not the purity score.

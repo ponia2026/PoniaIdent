@@ -64,6 +64,16 @@ struct Candidate {
     std::size_t identifying = 0;  // matched roms that are not shared hardware files
     std::size_t expected = 0;
     std::vector<std::string> missing;
+
+    // Files are missing from this archive, but they are not lost: they live in another zip
+    // the folder does not have. Naming that zip is what turns "21 files missing" into
+    // "copy 1944.zip next to it".
+    struct MissingGroup {
+        std::string set;
+        std::size_t count = 0;
+        bool bios = false;
+    };
+    std::vector<MissingGroup> needs;
 };
 
 struct Identification {

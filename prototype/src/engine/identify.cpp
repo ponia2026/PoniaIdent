@@ -61,11 +61,52 @@ Confidence confidence_of(double score, double completeness) {
 //   dat order   : when two dats describe the same game, the one loaded first wins the tie
 using RomPool = std::unordered_map<std::string, std::unordered_set<std::uint64_t>>;
 
+// How far a cloneof/romof chain is followed before giving up.
+constexpr int kAncestorDepth = 4;
+
 bool set_defines_rom(const SetDef& set, const std::string& name) {
     for (const RomDef& rom : set.roms) {
         if (rom.name == name) return true;
     }
     return false;
+}
+
+// The set a missing rom really belongs to: the first ancestor that defines it, which is the
+// zip the user has to put next to this one. Falls back to the set itself.
+std::string owning_set_name(const SetDef& set, const DatIndex& index, const std::string& rom) {
+    const SetDef* walk = &set;
+    for (int depth = 0; depth < kAncestorDepth && walk; ++depth) {
+        const std::string next = !walk->parent.empty() ? walk->parent : walk->romof;
+        if (next.empty()) break;
+        const SetDef* ancestor = index.find(next);
+        if (!ancestor) break;
+        if (set_defines_rom(*ancestor, rom)) return ancestor->name;
+        walk = ancestor;
+    }
+    return set.name;
+}
+
+bool provider_is_bios(const SetDef& set, const DatIndex& index, const std::string& rom) {
+    const SetDef* walk = &set;
+    for (int depth = 0; depth < kAncestorDepth && walk; ++depth) {
+        const std::string next = !walk->parent.empty() ? walk->parent : walk->romof;
+        if (next.empty()) break;
+        const SetDef* ancestor = index.find(next);
+        if (!ancestor) break;
+        if (set_defines_rom(*ancestor, rom)) return ancestor->is_bios;
+        walk = ancestor;
+    }
+    return false;
+}
+
+void note_missing(Candidate& candidate, const std::string& owner, bool bios) {
+    for (Candidate::MissingGroup& group : candidate.needs) {
+        if (group.set == owner) {
+            ++group.count;
+            return;
+        }
+    }
+    candidate.needs.push_back(Candidate::MissingGroup{owner, 1, bios});
 }
 
 // Reads the central directory of every zip in a folder. No rom is decompressed, so this is
@@ -106,7 +147,6 @@ RomLookup make_lookup(const RomPool& pool) {
 
 constexpr double kNameMatchBonus = 0.10;
 constexpr double kDatOrderBonus = 1e-6;
-constexpr int kAncestorDepth = 4;
 
 }  // namespace
 
@@ -314,6 +354,8 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                     bios_missing.push_back(set->roms[r].name);
                 } else {
                     candidate.missing.push_back(set->roms[r].name);
+                    note_missing(candidate, owning_set_name(*set, index, set->roms[r].name),
+                                 false);
                 }
             }
             candidate.inherited_from = std::move(inherited_from);
@@ -324,8 +366,18 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                 present -= bios_present;
             } else {
                 // No usable bios zip: report it, that is what the user has to fix.
-                for (std::string& name : bios_missing) candidate.missing.push_back(std::move(name));
+                for (std::string& name : bios_missing) {
+                    candidate.missing.push_back(name);
+                    note_missing(candidate, owning_set_name(*set, index, name), true);
+                }
             }
+
+            // Biggest gap first, and the set's own roms are already in missing/expected.
+            std::sort(candidate.needs.begin(), candidate.needs.end(),
+                      [](const Candidate::MissingGroup& a, const Candidate::MissingGroup& b) {
+                          if (a.count != b.count) return a.count > b.count;
+                          return a.set < b.set;
+                      });
 
             candidate.completeness = candidate.expected == 0
                                          ? 1.0
@@ -338,6 +390,10 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                                    (candidate.name_match ? kNameMatchBonus : 0.0) -
                                    kDatOrderBonus * static_cast<double>(dat_rank);
             candidate.confidence = confidence_of(candidate.score, candidate.completeness);
+
+            // A certain result has nothing to act on; a bios file it could optionally use is
+            // noise there. Only sets that might not run carry a "needs" list.
+            if (candidate.confidence == Confidence::certain) candidate.needs.clear();
 
             candidate.system = "";
             const CoreSuggestion suggestion = suggest_core(driver, driver_from, dat_core);
