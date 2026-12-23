@@ -48,6 +48,9 @@ bool core_needs_first_download(const std::string& core);
 // nobody reads them as verified. Does nothing for an archive with no core context at all.
 void append_fallbacks(CoreChoice& choice, Target target, std::size_t max_options = 3);
 
-CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target);
+// With use_full_mame false (the default for the front end) the full MAME core never appears in
+// the options: a romset only it can verify is answered with FBNeo as a blind first try.
+CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target,
+                       bool use_full_mame = true);
 
 }  // namespace poniaident

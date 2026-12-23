@@ -56,6 +56,11 @@ public:
     // (32-bit ARM runs "mame" as mame2003_plus). Defaults to android-v7a.
     void set_target(Target target);
 
+    // Whether the full MAME core ("mamearcade") may be offered. Default false: it is several
+    // hundred MB and the front end does not ship it. When false, a romset only that core's dat
+    // verifies is answered with FBNeo as a blind first try (see message full_mame_off).
+    void set_use_full_mame(bool enabled);
+
     // What most of the folder runs on, so a single archive that no dat knows can still be
     // answered with "try the core the rest of this collection uses". The caller scans once
     // and passes the result; the engine never guesses a core out of thin air.

@@ -36,6 +36,8 @@ void print_usage() {
         "  --ndjson      one JSON object per line, written folder by folder as the scan\n"
         "                goes (header, archive, folder, skipped, summary lines)\n"
         "  --recursive   scan the folder and every folder below it (-r)\n"
+        "  --full-mame   offer the full MAME core (mamearcade); off by default: a set only it\n"
+        "                verifies is answered with fbneo as a blind first try\n"
         "  --all         list every archive, including ones with no match\n"
         "  --system <s>  which dat family this folder is (mame, fbneo), so two dats\n"
         "                that describe the same romset do not fight over it\n",
@@ -466,6 +468,7 @@ int main(int argc, char** argv) {
     bool ndjson = false;
     bool recursive = false;
     bool show_all = false;
+    bool full_mame = false;
     poniaident::Target build_target = poniaident::Target::AndroidV7a;
 
     for (int i = 2; i < argc; ++i) {
@@ -491,6 +494,8 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "unknown target: %s\n", argv[i]);
                 return 2;
             }
+        } else if (arg == "--full-mame") {
+            full_mame = true;
         } else if (arg == "--json") {
             json = true;
         } else if (arg == "--ndjson") {
@@ -566,6 +571,7 @@ int main(int argc, char** argv) {
 
     poniaident::Identifier identifier;
     identifier.set_target(build_target);
+    identifier.set_use_full_mame(full_mame);
     if (!system.empty()) identifier.set_system(system);
     std::string err;
     for (const std::string& pack_path : pack_paths) {

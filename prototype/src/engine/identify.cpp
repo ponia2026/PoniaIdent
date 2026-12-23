@@ -164,6 +164,7 @@ const char* to_string(Confidence value) {
 
 struct Identifier::Impl {
     Target target = Target::AndroidV7a;
+    bool use_full_mame = false;
     std::string hint_core;
     std::size_t hint_matched = 0;
     std::size_t hint_total = 0;
@@ -212,6 +213,7 @@ struct Identifier::Impl {
 Identifier::Identifier() : impl_(new Impl()) {}
 
 void Identifier::set_target(Target target) { impl_->target = target; }
+void Identifier::set_use_full_mame(bool enabled) { impl_->use_full_mame = enabled; }
 
 void Identifier::set_collection_context(const std::string& core, std::size_t matched,
                                         std::size_t total) {
@@ -904,13 +906,16 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
 
     if (!candidates.empty()) out.dat_core = candidates.front().core;
     out.candidates = std::move(candidates);
-    out.core_choice = choose_core(out.candidates, impl_->target);
+    out.core_choice = choose_core(out.candidates, impl_->target, impl_->use_full_mame);
 
     // A bios zip is not a game and is never launched, so naming a core for it only confuses:
     // the useful statement is "this is the bios dat X describes, keep it".
     if (out.core_choice.core.empty() && !out.candidates.empty() &&
         out.candidates.front().bios && !out.candidates.front().dat.empty()) {
-        out.core_choice.core = out.candidates.front().dat;
+        // Full MAME's own bios zips name no core while that core is switched off.
+        if (impl_->use_full_mame || out.candidates.front().dat != "mamearcade") {
+            out.core_choice.core = out.candidates.front().dat;
+        }
         set_choice(out.core_choice, make_message("bios_not_a_game"), {});
     }
 

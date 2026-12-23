@@ -30,7 +30,9 @@ const SystemDefault kSystemDefaults[] = {
     {"sega-model3", "fbneo"}, {"sega-naomi", "fbneo"}, {"sega-stv", "fbneo"},
     {"konami", "fbneo"}, {"williams", "fbneo"}, {"midway", "fbneo"}, {"atari", "fbneo"},
     {"deco", "fbneo"}, {"jaleco", "fbneo"}, {"capcom", "fbneo"}, {"dataeast", "fbneo"},
-    {"mame", "mamearcade"},
+    // The light MAME core is the default: full MAME is several hundred MB, is not offered by
+    // default, and runs on 64-bit targets only.
+    {"mame", "mame2003_plus"},
 };
 
 struct TargetRule {
@@ -40,9 +42,9 @@ struct TargetRule {
 };
 
 const TargetRule kTargetRules[] = {
-    // 32-bit ARM: full MAME does not fit the address space, mame2003_plus stands in for it.
+    // 32-bit targets: full MAME does not fit the address space, mame2003_plus is the only MAME.
     {Target::LinuxArm32, "mame", "mame2003_plus"},
-    // Full MAME needs a 64-bit address space everywhere else; the other targets keep it.
+    {Target::AndroidV7a, "mame", "mame2003_plus"},
 };
 
 struct CoreFacts {
@@ -147,8 +149,33 @@ void append_fallbacks(CoreChoice& choice, Target target, std::size_t max_options
     }
 }
 
-CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) {
+// The answer for a romset only full MAME takes while full MAME is switched off: jump straight to
+// FBNeo, which covers nearly everything the current MAME list knows, as a blind first try.
+static void jump_to_fbneo(CoreChoice& choice) {
+    auto found = std::find_if(choice.options.begin(), choice.options.end(),
+                              [](const CoreOption& o) { return o.core == "fbneo"; });
+    if (found == choice.options.end()) {
+        CoreOption option;
+        option.core = "fbneo";
+        option.dat = "fbneo";
+        option.available = core_exists("fbneo");
+        option.first_download = core_needs_first_download("fbneo");
+        option.guess = true;
+        choice.options.insert(choice.options.begin(), option);
+    } else {
+        std::rotate(choice.options.begin(), found, found + 1);
+    }
+    choice.core = "fbneo";
+    choice.verified = choice.options.front().verified;
+    choice.reason_msg = make_message("full_mame_off", {"fbneo"});
+    choice.notes.clear();
+    choice.reason = render_english(choice.reason_msg);
+    choice.note.clear();
+}
+
+CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target, bool use_full_mame) {
     CoreChoice choice;
+    bool dropped_full_mame = false;
 
     for (const Candidate& candidate : candidates) {
         // A set name with no matched file behind it is not an answer to "which core". A name
@@ -159,6 +186,12 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
         // name is the one exception, because that content really does run.
         if (candidate.alias && !candidate.alias_exact) continue;
         if (candidate.identifying == 0 || candidate.core.empty()) continue;
+        // Full MAME is not offered unless the front end says so; the dat still named the set,
+        // only the core is left out of the options.
+        if (!use_full_mame && candidate.core == "mamearcade") {
+            dropped_full_mame = true;
+            continue;
+        }
 
         // Three candidates from the same dat all name the same .so; the user has one question,
         // so one entry per core, keeping the best supported one.
@@ -198,7 +231,10 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
             *existing = option;
         }
     }
-    if (choice.options.empty()) return choice;
+    if (choice.options.empty()) {
+        if (dropped_full_mame) jump_to_fbneo(choice);
+        return choice;
+    }
 
     const std::string system = candidates.front().system;
     const std::string preferred = default_core_for_system(system, target);
@@ -210,6 +246,8 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
         int value = option.verified ? 4 : 0;
         if (!preferred.empty() && option.core == preferred) value += 2;
         if (option.driver_status == "preliminary") value -= 7;
+        // When a light core takes the set just as well, the heavy one does not go first.
+        if (option.core == "mamearcade") value -= 1;
         return value;
     };
     std::size_t best = 0;
@@ -233,6 +271,12 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
     (void)best;
     choice.core = winner.core;
     choice.verified = winner.verified;
+    // Full MAME was the only core with a real answer for this set: do not settle for a partial
+    // match on a lighter core, go to FBNeo.
+    if (dropped_full_mame && !winner.verified) {
+        jump_to_fbneo(choice);
+        return choice;
+    }
 
     auto num = [](std::size_t value) { return std::to_string(value); };
     auto finish = [&choice]() {

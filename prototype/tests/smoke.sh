@@ -651,8 +651,9 @@ write_zip("mrgx", padded)                      # a complete set plus a stranger'
 write_zip("lone", other)
 PY
 
-"$BIN" scan "$WORK/lx/roms" --dat "$WORK/lx/mame.xml" --all --json > "$WORK/lx.json" 2>/dev/null
-python3 - "$WORK/lx.json" <<'PY'
+"$BIN" scan "$WORK/lx/roms" --dat "$WORK/lx/mame.xml" --all --full-mame --json > "$WORK/lx.json" 2>/dev/null
+"$BIN" scan "$WORK/lx/roms" --dat "$WORK/lx/mame.xml" --all --json > "$WORK/lx_off.json" 2>/dev/null
+python3 - "$WORK/lx.json" "$WORK/lx_off.json" <<'PY'
 import json
 import sys
 
@@ -665,6 +666,13 @@ lone = by_name["lone.zip"]
 assert lone["candidates"][0]["set"] == "lone", lone["candidates"]
 assert lone["core_choice"]["core"] == "mamearcade", lone["core_choice"]
 assert lone["core_choice"]["options"][0]["available"] is True, lone["core_choice"]
+# Full MAME switched off (the default): the set is still identified, but the only core with a dat
+# answer is left out and fbneo comes first as a blind guess.
+off = {a["path"].rsplit("/", 1)[-1]: a for a in json.load(open(sys.argv[2], encoding="utf-8"))["archives"]}["lone.zip"]
+assert off["candidates"][0]["set"] == "lone", off["candidates"]
+assert off["core_choice"]["core"] == "fbneo" and off["core_choice"]["options"][0]["guess"], off["core_choice"]
+assert all(o["core"] != "mamearcade" for o in off["core_choice"]["options"]), off["core_choice"]
+assert off["core_choice"]["reason_msg"]["code"] == "full_mame_off", off["core_choice"]
 
 # A parent's files plus its clone's are a merged pack, and a complete one.
 mrg = by_name["mrg.zip"]["candidates"][0]

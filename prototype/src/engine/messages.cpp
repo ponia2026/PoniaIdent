@@ -17,6 +17,8 @@ struct Template {
 const Template kTemplates[] = {
     // Why this core (CoreChoice::reason)
     {"core_not_in_app", "this core is not in the application's core list"},
+    {"full_mame_off",
+     "only the full MAME core verifies this romset and it is switched off; try {0} (blind guess)"},
     {"revision_of_set", "named after set {0}; {1} file(s) differ (a translation or patch?); try {2}"},
     {"diff_pack_needs_parent", "all {0}/{1} of its own files match, but the parent zip is missing"},
     {"renamed_copy", "content is identical to a set of the {0} dat; only the file name differs"},
