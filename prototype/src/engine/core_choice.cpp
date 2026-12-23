@@ -144,7 +144,7 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
         // missing an optional bios revision is still a certain match.
         // A split package matches its own files, but it still needs the parent zip next to it,
         // so it is not "ready to run" and must not be sold as verified.
-        option.verified = !candidate.split_package &&
+        option.verified = !candidate.split_package && !candidate.revised &&
                           (candidate.completeness >= 1.0 - 1e-9 || option.certain);
         option.needs_parent = !candidate.needs_parent.empty();
         option.renamed = candidate.alias_exact;
@@ -198,7 +198,12 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
         return choice;
     }
 
-    if (winner.needs_parent) {
+    if (candidates.front().revised) {
+        choice.reason = "檔名是 " + candidates.front().set + " 的改版（" +
+                        std::to_string(candidates.front().changed) + " 個檔內容不同），先試 " +
+                        winner.core;
+        choice.note = "改過的檔可能讓核心因 CRC 檢查拒載；跑不起來就換回原版 romset";
+    } else if (winner.needs_parent) {
         choice.reason = "差異檔全對（" + std::to_string(winner.matched) + "/" +
                         std::to_string(winner.expected) + "），但缺 parent zip，補齊才能跑";
     } else if (winner.renamed) {

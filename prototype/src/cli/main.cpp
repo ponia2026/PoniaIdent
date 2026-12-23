@@ -81,7 +81,7 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         "\"expected\":%zu,\"inherited\":%zu,\"inherited_from\":%s,"
         "\"missing\":%s,\"needs\":%s,\"split_package\":%s,\"needs_parent\":\"%s\","
         "\"relation_only\":%s,\"dat\":\"%s\",\"alias\":%s,\"alias_exact\":%s,"
-        "\"wrong_system\":%s}",
+        "\"wrong_system\":%s,\"revised\":%s,\"changed\":%zu}",
         json_escape(candidate.set).c_str(), json_escape(candidate.system).c_str(),
         json_escape(candidate.core).c_str(), json_escape(candidate.core_reason).c_str(),
         poniaident::to_string(candidate.confidence), candidate.score, candidate.completeness,
@@ -94,7 +94,8 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         json_escape(candidate.needs_parent).c_str(),
         candidate.relation_only ? "true" : "false", json_escape(candidate.dat).c_str(),
         candidate.alias ? "true" : "false", candidate.alias_exact ? "true" : "false",
-        candidate.wrong_system ? "true" : "false");
+        candidate.wrong_system ? "true" : "false", candidate.revised ? "true" : "false",
+        candidate.changed);
 }
 
 std::string json_core_choice(const poniaident::CoreChoice& choice) {
@@ -213,6 +214,10 @@ void print_human(const std::vector<poniaident::Identification>& results, bool sh
                 if (group.set != best.needs_parent) continue;
                 detail += "  needs " + group.set + ".zip:" + std::to_string(group.count);
             }
+        }
+        if (best.revised) {
+            detail += "  (revision of " + best.set + ": " + std::to_string(best.changed) +
+                      " files differ)";
         }
         if (best.relation_only) detail += "  (name relation only, nothing verified)";
         if (best.alias && best.alias_exact) detail += "  (renamed copy, content identical)";

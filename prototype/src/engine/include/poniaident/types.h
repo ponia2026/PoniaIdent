@@ -75,6 +75,14 @@ struct Candidate {
     // happens to share files, and it is held at weak with no core.
     bool alias = false;
     bool alias_exact = false;
+
+    // The archive is named after a set and holds (nearly) every rom file name that set lists,
+    // but some files have different content: a translation or patch of that game. Nothing
+    // is verified byte for byte; `changed` files differ from the dat, `absent` files are not
+    // in the archive at all.
+    bool revised = false;
+    std::size_t changed = 0;
+    std::size_t absent = 0;
     std::string dat;  // the dat this candidate came from (its core name)
 
     // The collection says this folder is MAME, but the set is only in an FBNeo dat.

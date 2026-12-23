@@ -461,6 +461,91 @@ assert row["candidates"][0]["completeness"] > 0.999, row["candidates"][0]
 print("--system follows the folder, not the load order")
 PY
 
+echo "--- revision ---"
+python3 - "$WORK/rev" <<'PY'
+import os
+import sys
+import zipfile
+import zlib
+
+work = sys.argv[1]
+roms = os.path.join(work, "roms")
+os.makedirs(roms, exist_ok=True)
+
+def content(tag, index):
+    return ("%s-%d" % (tag, index)).encode()
+
+def rom_xml(name, data):
+    return '    <rom name="%s" size="%d" crc="%08x"/>' % (
+        name, len(data), zlib.crc32(data) & 0xFFFFFFFF)
+
+def game(name, files):
+    lines = ['  <game name="%s">' % name]
+    for rom, data in files.items():
+        lines.append(rom_xml(rom, data))
+    lines.append("  </game>")
+    return lines
+
+def write_zip(name, files):
+    with zipfile.ZipFile(os.path.join(roms, name + ".zip"), "w", zipfile.ZIP_STORED) as arc:
+        for rom, data in files.items():
+            arc.writestr(rom, data)
+
+def ten(tag):
+    return {"r%d.bin" % i: content(tag, i) for i in range(10)}
+
+hero = ten("hero")
+cheap = ten("cheap")
+
+dat = ['<?xml version="1.0"?>', "<datafile>"]
+dat += game("hero", hero)
+dat += game("cheap", cheap)
+dat += ["</datafile>", ""]
+with open(os.path.join(work, "fbneo.dat"), "w", encoding="utf-8") as handle:
+    handle.write("\n".join(dat))
+
+# hero.zip: every file name of the set is there, but six of the ten have other content.
+patched = dict(hero)
+for i in range(6):
+    patched["r%d.bin" % i] = b"patched-%d" % i
+write_zip("hero", patched)
+
+# patchedcopy.zip: same patched files, but the archive name is not a set in any dat.
+write_zip("patchedcopy", patched)
+
+# cheap.zip: carries the set's name but only three of its ten files, all with other content.
+write_zip("cheap", {"r0.bin": b"x0", "r1.bin": b"x1", "r2.bin": b"x2"})
+PY
+
+"$BIN" scan "$WORK/rev/roms" --dat "$WORK/rev/fbneo.dat" --all --json > "$WORK/rev.json" 2>/dev/null
+python3 - "$WORK/rev.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    report = json.load(handle)
+by_name = {a["path"].rsplit("/", 1)[-1]: a for a in report["archives"]}
+
+# A revision: the name is a set, the file names are the set's, the content is not.
+hero = by_name["hero.zip"]
+best = hero["candidates"][0]
+assert best["set"] == "hero" and best["revised"] is True, best
+assert best["confidence"] == "probable", best
+assert best["changed"] == 6, best
+assert hero["core_choice"]["core"] == "fbneo", hero["core_choice"]
+assert hero["core_choice"]["verified"] is False, hero["core_choice"]   # never sold as verified
+assert "改版" in hero["core_choice"]["reason"], hero["core_choice"]
+
+# The same files under a name no dat has are not promoted to anything.
+copy = by_name["patchedcopy.zip"]
+assert not any(c["revised"] for c in copy["candidates"]), copy["candidates"]
+
+# A zip that merely carries the name of a set but few of its files is not a revision.
+cheap = by_name["cheap.zip"]
+assert not any(c["revised"] for c in cheap["candidates"]), cheap["candidates"]
+print("revision checks passed")
+PY
+
 echo "--- broken input ---"
 printf 'this is not a zip' > "$WORK/roms/broken.zip"
 if "$BIN" identify "$WORK/roms/broken.zip" "${DATS[@]}" > /dev/null 2>&1; then

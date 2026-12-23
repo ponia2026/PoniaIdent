@@ -599,6 +599,108 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
         }
     }
 
+    // A revision of a named set: the zip is called after a set and carries that set's rom file
+    // names, but a few files were swapped (translation, patch), so the checksums no longer
+    // match. Only when nothing confident was found, and only when the archive name itself is
+    // the set name; a different game never gets promoted this way.
+    const bool confident = std::any_of(candidates.begin(), candidates.end(), [](const Candidate& c) {
+        return !c.bios &&
+               (c.confidence == Confidence::certain || c.confidence == Confidence::probable);
+    });
+    if (!confident && stem_is_set) {
+        std::unordered_map<std::string, std::uint64_t> entry_keys;
+        for (const ZipEntry& item : archive.entries) {
+            entry_keys[to_lower_copy(item.name)] = rom_key(item.size, item.crc);
+        }
+        const Candidate* best_existing = nullptr;
+        Candidate best;
+        double best_cover = 0.0;
+        for (std::size_t dat_rank = 0; dat_rank < impl_->dats.size(); ++dat_rank) {
+            const DatIndex& index = *impl_->dats[dat_rank].index;
+            const SetDef* set = index.find(stem);
+            if (!set || set->roms.empty() || set->is_bios || index.is_hardware_set(set->name)) {
+                continue;
+            }
+
+            std::size_t named = 0, same = 0;
+            for (const RomDef& rom : set->roms) {
+                const auto it = entry_keys.find(to_lower_copy(rom.name));
+                if (it == entry_keys.end()) continue;
+                ++named;
+                if (rom.has_crc && it->second == rom_key(rom.size, rom.crc)) ++same;
+            }
+            // Files that belong to the set by name, over everything in the archive.
+            std::size_t in_set = 0;
+            for (const ZipEntry& item : archive.entries) {
+                const std::string lower = to_lower_copy(item.name);
+                for (const RomDef& rom : set->roms) {
+                    if (to_lower_copy(rom.name) == lower) {
+                        ++in_set;
+                        break;
+                    }
+                }
+            }
+            const double purity =
+                static_cast<double>(in_set) / static_cast<double>(archive.entries.size());
+            // A split set lists the parent's files too, so the archive may legitimately hold only
+            // part of them; the ones it lacks must then exist in the folder pool.
+            std::size_t borrowed = 0;
+            if (lookup) {
+                for (const RomDef& rom : set->roms) {
+                    if (entry_keys.count(to_lower_copy(rom.name))) continue;
+                    const std::string parent = !set->parent.empty() ? set->parent : set->romof;
+                    std::string from;
+                    if (!parent.empty() && lookup(parent, rom, from)) ++borrowed;
+                }
+            }
+            const double total_cover =
+                static_cast<double>(named + borrowed) / static_cast<double>(set->roms.size());
+            if (total_cover < 0.9 || purity < 0.8 || named == 0) continue;
+            if (total_cover <= best_cover) continue;
+
+            best_cover = total_cover;
+            best = Candidate();
+            best.set = set->name;
+            best.dat = impl_->dats[dat_rank].core;
+            best.revised = true;
+            best.name_match = true;
+            best.matched = same;
+            best.identifying = named;
+            best.expected = set->roms.size();
+            best.changed = named - same;
+            best.absent = set->roms.size() - named - borrowed;
+            best.completeness = static_cast<double>(same + borrowed) /
+                                static_cast<double>(set->roms.size());
+            best.purity = purity;
+            best.score = total_cover * purity;
+            best.rank_score = best.score;
+            best.confidence = Confidence::probable;
+
+            std::string driver = set->sourcefile;
+            std::string driver_from;
+            if (driver.empty()) {
+                const Impl::DriverRef ref = impl_->find_driver(*set);
+                driver = ref.sourcefile;
+                driver_from = ref.from_core;
+            }
+            const CoreSuggestion suggestion = suggest_core(driver, driver_from, best.dat);
+            best.system = suggestion.system;
+            best.core = suggestion.core;
+            best.core_reason = "檔名與 " + set->name + " 相同，但有 " + std::to_string(best.changed) +
+                               " 個檔內容不同（可能是漢化或修改版）；核心可能因 CRC 檢查拒載";
+            best_existing = &best;
+        }
+        if (best_existing) {
+            // Drop weaker answers about the same set; the revision explains them.
+            candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
+                                            [&best](const Candidate& c) {
+                                                return c.set == best.set && !c.bios;
+                                            }),
+                             candidates.end());
+            candidates.push_back(best);
+        }
+    }
+
     // Still nothing: the archive shares no file with any set, so it is probably a hack of a
     // game the dats do describe. Name the relation, and say plainly that nothing was verified.
     const bool any_file_matched = std::any_of(candidates.begin(), candidates.end(),
