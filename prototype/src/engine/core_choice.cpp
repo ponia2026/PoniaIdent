@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Ponia
 #include "poniaident/core_choice.h"
 
+#include "poniaident/messages.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <map>
@@ -232,60 +234,55 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
     choice.core = winner.core;
     choice.verified = winner.verified;
 
-    if (!winner.available) {
-        choice.reason = "此核心不在 App 的清單裡";
+    auto num = [](std::size_t value) { return std::to_string(value); };
+    auto finish = [&choice]() {
+        choice.reason = render_english(choice.reason_msg);
+        choice.note = render_english(choice.notes);
         return choice;
+    };
+
+    if (!winner.available) {
+        choice.reason_msg = make_message("core_not_in_app");
+        return finish();
     }
 
     if (candidates.front().revised) {
-        choice.reason = "檔名是 " + candidates.front().set + " 的改版（" +
-                        std::to_string(candidates.front().changed) + " 個檔內容不同），先試 " +
-                        winner.core;
-        choice.note = "改過的檔可能讓核心因 CRC 檢查拒載；跑不起來就換回原版 romset";
+        choice.reason_msg = make_message(
+            "revision_of_set", {candidates.front().set, num(candidates.front().changed), winner.core});
+        choice.notes.push_back(make_message("revision_may_be_rejected"));
     } else if (winner.needs_parent) {
-        choice.reason = "差異檔全對（" + std::to_string(winner.matched) + "/" +
-                        std::to_string(winner.expected) + "），但缺 parent zip，補齊才能跑";
+        choice.reason_msg =
+            make_message("diff_pack_needs_parent", {num(winner.matched), num(winner.expected)});
     } else if (winner.renamed) {
-        choice.reason = "內容與 " + winner.dat + " 的 set 完全相同，只是檔名不同，可直接跑";
+        choice.reason_msg = make_message("renamed_copy", {winner.dat});
     } else if (winner.certain) {
-        choice.reason = "romset 與 " + winner.dat + " 的 dat 吻合，可直接跑";
+        choice.reason_msg = make_message("matches_dat", {winner.dat});
     } else if (winner.verified) {
-        choice.reason = "romset 與 " + winner.dat + " 的 dat 完整吻合";
+        choice.reason_msg = make_message("matches_dat_completely", {winner.dat});
     } else if (winner.completeness >= 0.6) {
-        choice.reason = "與 " + winner.dat + " 的 dat 高度吻合（" + std::to_string(winner.matched) +
-                        "/" + std::to_string(winner.expected) + "）";
+        choice.reason_msg =
+            make_message("close_match", {winner.dat, num(winner.matched), num(winner.expected)});
     } else {
-        choice.reason = "只有 " + std::to_string(winner.matched) + "/" +
-                        std::to_string(winner.expected) + " 對上 " + winner.dat + " 的 dat";
+        choice.reason_msg =
+            make_message("partial_match", {num(winner.matched), num(winner.expected), winner.dat});
     }
 
     if (winner.driver_status == "preliminary") {
-        const std::string text = winner.core + " 的 dat 標示這款為 preliminary（模擬不完整）";
-        choice.note = choice.note.empty() ? text : choice.note + "；" + text;
+        choice.notes.push_back(make_message("rated_preliminary", {winner.core}));
     } else if (winner.driver_status == "imperfect") {
-        const std::string text = winner.core + " 的 dat 標示這款為 imperfect（可玩但有缺陷）";
-        choice.note = choice.note.empty() ? text : choice.note + "；" + text;
+        choice.notes.push_back(make_message("rated_imperfect", {winner.core}));
     }
-    if (winner.flawed_dump) {
-        const std::string text = "dat 標示這款有已知的壞 dump 檔";
-        choice.note = choice.note.empty() ? text : choice.note + "；" + text;
-    }
+    if (winner.flawed_dump) choice.notes.push_back(make_message("known_bad_dump"));
     if (winner.wrong_system) {
-        choice.note = "這包不屬於這個資料夾的系統，屬於另一份 dat；放到對的系統資料夾才不會白跑";
+        // The one remark that says everything: it replaces the others.
+        choice.notes.clear();
+        choice.notes.push_back(make_message("other_system"));
     }
-    if (winner.first_download) {
-        const std::string text = "此核心為非商業授權，只能首次下載，不能隨包";
-        choice.note = choice.note.empty() ? text : choice.note + "；" + text;
-    }
+    if (winner.first_download) choice.notes.push_back(make_message("core_first_download"));
     if (!preferred.empty() && preferred != winner.core) {
-        if (choice.note.empty()) {
-            choice.note = "App 對 " + system + " 的預設核心是 " + preferred + "，但這包是 " +
-                          winner.core + " 的 romset";
-        } else {
-            choice.note += "；App 對 " + system + " 的預設核心是 " + preferred;
-        }
+        choice.notes.push_back(make_message("default_core_differs", {system, preferred, winner.core}));
     }
-    return choice;
+    return finish();
 }
 
 }  // namespace poniaident

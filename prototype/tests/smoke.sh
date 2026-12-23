@@ -159,7 +159,8 @@ alpha = best("alpha.zip")
 assert alpha["set"] == "alpha", alpha
 assert alpha["core"] == "fbneo", alpha
 assert alpha["system"] == "cps1", alpha
-assert "from mame2010 dat" in alpha["core_reason"], alpha
+assert alpha["reason"] == {"code": "matched_dat_driver_from", "args": ["fbneo", "cps1", "mame2010"]}, alpha
+assert "from the mame2010 dat" in alpha["core_reason"], alpha
 assert alpha["confidence"] == "certain", alpha
 assert alpha["missing"] == [], alpha
 
@@ -550,7 +551,9 @@ assert best["confidence"] == "probable", best
 assert best["changed"] == 6, best
 assert hero["core_choice"]["core"] == "fbneo", hero["core_choice"]
 assert hero["core_choice"]["verified"] is False, hero["core_choice"]   # never sold as verified
-assert "改版" in hero["core_choice"]["reason"], hero["core_choice"]
+assert hero["core_choice"]["reason_msg"]["code"] == "revision_of_set", hero["core_choice"]
+assert hero["core_choice"]["reason_msg"]["args"][:2] == ["hero", "6"], hero["core_choice"]
+assert "translation or patch" in hero["core_choice"]["reason"], hero["core_choice"]
 
 # The same files under a name no dat has are not promoted to anything.
 copy = by_name["patchedcopy.zip"]
@@ -570,7 +573,8 @@ assert slow["core_choice"]["options"][0]["core"] == "fbneo", slow["core_choice"]
 # A known-bad dump is reported, a clean set is not.
 flaw = by_name["flaw.zip"]
 assert flaw["candidates"][0]["baddump"] == 1, flaw["candidates"][0]
-assert "壞 dump" in flaw["core_choice"]["note"], flaw["core_choice"]
+assert "known_bad_dump" in [n["code"] for n in flaw["core_choice"]["notes"]], flaw["core_choice"]
+assert "known-bad dump" in flaw["core_choice"]["note"], flaw["core_choice"]
 assert by_name["slow.zip"]["candidates"][0]["baddump"] == 0
 
 # Every answer carries at most three cores, and only dat-backed ones come before guesses.
@@ -677,6 +681,34 @@ for candidate in mrgx["candidates"]:
     assert candidate["merged"] is False, candidate
     assert candidate["confidence"] != "certain", candidate
 print("listxml and merged pack checks passed")
+PY
+
+echo "--- recursive scan and line output ---"
+mkdir -p "$WORK/tree/a" "$WORK/tree/b/c"
+cp "$WORK/roms/alpha.zip" "$WORK/tree/a/"
+cp "$WORK/roms/beta.zip" "$WORK/tree/b/c/"
+"$BIN" scan "$WORK/tree" "${DATS[@]}" --json > "$WORK/flat.json" 2>/dev/null
+"$BIN" scan "$WORK/tree" -r "${DATS[@]}" --json > "$WORK/deep.json" 2>/dev/null
+"$BIN" scan "$WORK/tree" -r "${DATS[@]}" --ndjson > "$WORK/lines.ndjson" 2>/dev/null
+python3 - "$WORK/flat.json" "$WORK/deep.json" "$WORK/lines.ndjson" <<'PY'
+import json
+import sys
+
+flat = json.load(open(sys.argv[1], encoding="utf-8"))
+deep = json.load(open(sys.argv[2], encoding="utf-8"))
+assert flat["archives"] == [], "without --recursive only the top folder is read"
+names = sorted(a["path"].rsplit("/", 1)[-1] for a in deep["archives"])
+assert names == ["alpha.zip", "beta.zip"], names
+
+lines = [json.loads(line) for line in open(sys.argv[3], encoding="utf-8") if line.strip()]
+kinds = [line["type"] for line in lines]
+assert kinds[0] == "header" and kinds[-1] == "summary", kinds
+assert kinds.count("archive") == 2 and kinds.count("folder") == 2, kinds
+# every folder line comes right after the archives of that folder
+assert kinds == ["header", "archive", "folder", "archive", "folder", "summary"], kinds
+assert lines[-1]["archives"] == 2 and lines[-1]["certain"] + lines[-1]["probable"] >= 1, lines[-1]
+assert lines[1]["core_choice"]["reason_msg"]["code"], lines[1]
+print("recursive scan and line output checks passed")
 PY
 
 echo "--- broken input ---"

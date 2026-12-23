@@ -21,7 +21,7 @@ author's machine and are deliberately not tracked in this repository.
 
 ```
 cmake -S prototype -B prototype/build && cmake --build prototype/build
-prototype/build/poniaident scan <folder> --dat <dat.xml> [--dat <another.xml> ...] [--json] [--all] [--system mame|fbneo]
+prototype/build/poniaident scan <folder> --dat <dat.xml> [--dat <another.xml> ...] [-r] [--json | --ndjson] [--all] [--system mame|fbneo]
 prototype/build/poniaident identify <archive.zip> --dat <dat.xml> [--json]
 ```
 
@@ -30,6 +30,11 @@ two dats both describe is judged against each, and the answer says which dat (an
 version has to fit the ROMs: a collection built for MAME 0.139 is described by a 0.139-era dat, not by today's.
 
 `poniaident scan` reads only the zip directories (nothing is unpacked), so a folder of a thousand archives takes seconds.
+`-r` scans the folders below as well, one folder at a time (a split romset is complete only together with the zips next
+to it). `--ndjson` writes one JSON object per line as the scan goes - `header`, then `archive` lines followed by a
+`folder` line for each folder, then `summary` - so a front end can show progress. Everything the engine says to a person
+is a message code plus arguments (`reason`, `reason_msg`, `notes`), with English text next to it, so a front end can
+translate it.
 
 ## Getting the dats
 

@@ -17,5 +17,8 @@ First release candidate.
 - Reads MAME's own `-listxml` output (about 50,000 machines) in under two seconds with no more than about 400 MB.
 - Ships no dat, ROM or emulator core; see `NOTICE.md` and the "Getting the dats" section of the README.
 
+- `scan -r` for a folder tree and `--ndjson` for line by line output with progress.
+- Every sentence is a message code plus arguments (with an English fallback), so front ends can translate.
+
 Known limits: only zip archives (no 7z yet); identification is only as good as the dat you give it, and a dat has to
 fit the ROM version; "complete" means the files match the dat, not that a core was run on them.

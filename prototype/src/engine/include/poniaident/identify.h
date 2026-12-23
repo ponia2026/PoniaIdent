@@ -72,6 +72,20 @@ public:
     bool scan_folder(const std::string& folder, std::vector<Identification>& out,
                      std::vector<std::string>& errors, bool inherit = true) const;
 
+    // Called with the results of one folder as soon as that folder is done. Returning false
+    // stops the scan after that folder (the results so far are kept).
+    using FolderSink = std::function<bool(const std::string& folder,
+                                          const std::vector<Identification>& results)>;
+
+    // scan_folder over a folder and every folder below it, one folder at a time: a split
+    // romset is only complete together with the zips next to it, so each folder is its own
+    // unit. Folders are visited in name order; links are not followed. sink, when given, hears
+    // about each finished folder so a front end can show progress and stop early.
+    // Returns false only when the root cannot be read.
+    bool scan_tree(const std::string& root, std::vector<Identification>& out,
+                   std::vector<std::string>& errors, const FolderSink& sink = FolderSink(),
+                   bool inherit = true) const;
+
 private:
     struct Impl;
     Impl* impl_;

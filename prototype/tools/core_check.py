@@ -27,9 +27,11 @@ import support_table
 def scan(binary, folder, dats):
     with tempfile.NamedTemporaryFile(delete=False, suffix=".json") as dump:
         path = dump.name
-    command = [binary, "scan", folder, "--all", "--json"]
+    # Sources keep the order they were given: the first one wins a tie.
+    command = [binary, "scan", folder]
     for dat in dats:
-        command[3:3] = ["--dat", dat]
+        command += ["--dat", dat]
+    command += ["--all", "--json"]
     with open(path, "w", encoding="utf-8") as out:
         subprocess.run(command, stdout=out, check=True)
     with open(path, encoding="utf-8") as handle:

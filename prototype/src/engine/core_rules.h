@@ -11,7 +11,8 @@ namespace poniaident {
 struct CoreSuggestion {
     std::string system;  // hardware family, derived from the MAME driver file
     std::string core;    // libretro core the set was actually verified against
-    std::string reason;  // why that core, in plain words
+    Message message;     // why that core, translatable
+    std::string reason;  // English text of message
 };
 
 // The core that a dat file belongs to, taken from its name: mame2010.xml -> "mame2010".

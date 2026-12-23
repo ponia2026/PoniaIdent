@@ -15,6 +15,7 @@
 #include "core_rules.h"
 #include "dat_index.h"
 #include "dat_reader.h"
+#include "poniaident/messages.h"
 #include "zip_reader.h"
 
 namespace poniaident {
@@ -43,6 +44,18 @@ std::string lower_extension(const std::filesystem::path& path) {
 
 std::uint64_t rom_key(std::uint64_t size, std::uint32_t crc) {
     return (size << 32) | static_cast<std::uint64_t>(crc);
+}
+
+void set_reason(Candidate& candidate, Message message) {
+    candidate.core_reason = render_english(message);
+    candidate.reason = std::move(message);
+}
+
+void set_choice(CoreChoice& choice, Message reason, std::vector<Message> notes) {
+    choice.reason = render_english(reason);
+    choice.reason_msg = std::move(reason);
+    choice.notes = std::move(notes);
+    choice.note = render_english(choice.notes);
 }
 
 // Score = how complete the set is (70%) and how much of the archive belongs to it (30%).
@@ -455,7 +468,7 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
             const CoreSuggestion suggestion = suggest_core(driver, driver_from, dat_core);
             candidate.system = suggestion.system;
             candidate.core = suggestion.core;
-            candidate.core_reason = suggestion.reason;
+            set_reason(candidate, suggestion.message);
 
             candidates.push_back(std::move(candidate));
         }
@@ -541,8 +554,8 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                                       return a.rank_score < b.rank_score;
                                   });
             best.wrong_system = true;
-            best.core_reason = "不在 " + impl_->system_filter + " 的 dat；這包是 " +
-                               dat_family(best.dat) + " 的 set";
+            set_reason(best, make_message("other_dat_family",
+                                          {impl_->system_filter, dat_family(best.dat)}));
             matching_system.push_back(std::move(best));
         }
 
@@ -565,8 +578,8 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
 
     // A split romset's zip holds only the files that differ from its parent; those files exist
     // under no other set name, so all of them matching identifies the set even though the
-    // parent zip is not in the folder yet. That is what turns "合金弹头3 加強版, 2/52, weak"
-    // into "matching, parent mslug3.zip missing".
+    // parent zip is not in the folder yet. That is what turns a diff package of 2/52 files, weak,
+    // into "matching, parent zip missing".
     const bool answered = std::any_of(candidates.begin(), candidates.end(), [](const Candidate& c) {
         return !c.bios &&
                (c.confidence == Confidence::certain || c.confidence == Confidence::probable);
@@ -641,7 +654,7 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                 const CoreSuggestion suggestion = suggest_core(driver, driver_from, dat_core);
                 candidate.system = suggestion.system;
                 candidate.core = suggestion.core;
-                candidate.core_reason = suggestion.reason;
+                set_reason(candidate, suggestion.message);
 
                 candidates.push_back(std::move(candidate));
             }
@@ -738,8 +751,8 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
             const CoreSuggestion suggestion = suggest_core(driver, driver_from, best.dat);
             best.system = suggestion.system;
             best.core = suggestion.core;
-            best.core_reason = "檔名與 " + set->name + " 相同，但有 " + std::to_string(best.changed) +
-                               " 個檔內容不同（可能是漢化或修改版）；核心可能因 CRC 檢查拒載";
+            set_reason(best, make_message("revision_candidate",
+                                          {set->name, std::to_string(best.changed)}));
             best_existing = &best;
         }
         if (best_existing) {
@@ -774,8 +787,8 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                 candidate.relation_only = true;
                 candidate.confidence = Confidence::unknown;
                 candidate.expected = set->roms.size();
-                candidate.core_reason = "no file shared with " + impl_->dats[dat_rank].core +
-                                        " dat; name relation only";
+                set_reason(candidate,
+                           make_message("name_relation_only", {impl_->dats[dat_rank].core}));
                 candidates.push_back(std::move(candidate));
             }
         }
@@ -795,8 +808,7 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                                     candidate.purity >= 1.0 - 1e-9 &&
                                     !candidate.split_package;
             if (candidate.alias_exact) {
-                candidate.core_reason =
-                    "檔名不是 dat 的 set 名；內容與 " + candidate.set + " 完全相同";
+                set_reason(candidate, make_message("alias_identical", {candidate.set}));
             } else {
                 if (candidate.confidence != Confidence::unknown) {
                     candidate.confidence = Confidence::weak;
@@ -804,9 +816,10 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                 // A different game that shares files is not an answer to "which core": there is
                 // nothing to run here, only something to look at.
                 candidate.core.clear();
-                candidate.core_reason = "dat 沒有 " + stem + "；內容最接近 " + candidate.set +
-                                        "（" + std::to_string(candidate.matched) + "/" +
-                                        std::to_string(candidate.expected) + "）";
+                set_reason(candidate,
+                           make_message("alias_closest",
+                                        {stem, candidate.set, std::to_string(candidate.matched),
+                                         std::to_string(candidate.expected)}));
             }
         }
     }
@@ -846,10 +859,9 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
             const std::string rival = candidates.front().set;
             candidates.erase(named);
             promoted.confidence = Confidence::weak;
-            promoted.core_reason = "檔名是 " + stem + "，但只對上 " +
-                                   std::to_string(promoted.matched) + "/" +
-                                   std::to_string(promoted.expected) +
-                                   " 個檔；這包可能是別的版本（" + rival + " 較吻合）";
+            set_reason(promoted, make_message("name_but_few_files",
+                                              {stem, std::to_string(promoted.matched),
+                                               std::to_string(promoted.expected), rival}));
             candidates.insert(candidates.begin(), std::move(promoted));
         }
     }
@@ -865,8 +877,7 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
     if (out.core_choice.core.empty() && !out.candidates.empty() &&
         out.candidates.front().bios && !out.candidates.front().dat.empty()) {
         out.core_choice.core = out.candidates.front().dat;
-        out.core_choice.reason = "bios zip，不是遊戲，不用選核心（其他 romset 會用它）";
-        out.core_choice.note.clear();
+        set_choice(out.core_choice, make_message("bios_not_a_game"), {});
     }
 
     // Nothing recognised it, but the collection it sits in says what to try first. Only when
@@ -876,17 +887,59 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
         (out.candidates.empty() || out.candidates.front().relation_only)) {
         out.core_choice.core = impl_->hint_core;
         out.core_choice.inferred = true;
-        out.core_choice.reason =
-            "沒有任何 dat 認得這包；同資料夾 " + std::to_string(impl_->hint_matched) + "/" +
-            std::to_string(impl_->hint_total) + " 個可跑的是 " + impl_->hint_core +
-            " 的 romset，可先試";
-        out.core_choice.note = "試了跑不起來，就是真的不認得，不是版本問題";
+        set_choice(out.core_choice,
+                   make_message("inferred_from_folder",
+                                {std::to_string(impl_->hint_matched),
+                                 std::to_string(impl_->hint_total), impl_->hint_core}),
+                   {make_message("inferred_may_be_unknown")});
     }
 
     // A "different game that shares files" answer carries no core on purpose; keep it that way.
     const bool held_back = !out.candidates.empty() && out.candidates.front().alias &&
                            !out.candidates.front().alias_exact;
     if (!held_back) append_fallbacks(out.core_choice, impl_->target);
+    return true;
+}
+
+bool Identifier::scan_tree(const std::string& root, std::vector<Identification>& out,
+                           std::vector<std::string>& errors, const FolderSink& sink,
+                           bool inherit) const {
+    namespace fs = std::filesystem;
+
+    std::error_code ec;
+    if (!fs::is_directory(root, ec)) {
+        errors.push_back("cannot read folder: " + root);
+        return false;
+    }
+
+    std::vector<fs::path> folders;
+    folders.push_back(fs::path(root));
+    fs::recursive_directory_iterator iterator(
+        root, fs::directory_options::skip_permission_denied, ec);
+    const fs::recursive_directory_iterator end;
+    while (!ec && iterator != end) {
+        std::error_code entry_ec;
+        if (iterator->is_directory(entry_ec) && !iterator->is_symlink(entry_ec)) {
+            folders.push_back(iterator->path());
+        }
+        iterator.increment(ec);
+    }
+    std::sort(folders.begin(), folders.end());
+
+    out.clear();
+    for (const fs::path& folder : folders) {
+        std::vector<Identification> results;
+        std::vector<std::string> folder_errors;
+        if (!scan_folder(folder.string(), results, folder_errors, inherit)) {
+            for (std::string& message : folder_errors) errors.push_back(std::move(message));
+            continue;
+        }
+        for (std::string& message : folder_errors) errors.push_back(std::move(message));
+        if (results.empty()) continue;
+        const bool keep_going = !sink || sink(folder.string(), results);
+        for (Identification& result : results) out.push_back(std::move(result));
+        if (!keep_going) break;
+    }
     return true;
 }
 
@@ -955,10 +1008,11 @@ bool Identifier::scan_folder(const std::string& folder, std::vector<Identificati
             if (held_back) continue;
             identification.core_choice.core = dominant;
             identification.core_choice.inferred = true;
-            identification.core_choice.reason =
-                "沒有任何 dat 認得這包；同資料夾 " + std::to_string(dominant_count) + "/" +
-                std::to_string(total) + " 個可跑的是 " + dominant + " 的 romset，可先試";
-            identification.core_choice.note = "試了跑不起來，就是真的不認得，不是版本問題";
+            set_choice(identification.core_choice,
+                       make_message("inferred_from_folder",
+                                    {std::to_string(dominant_count), std::to_string(total),
+                                     dominant}),
+                       {make_message("inferred_may_be_unknown")});
             append_fallbacks(identification.core_choice, impl_->target);
         }
     }

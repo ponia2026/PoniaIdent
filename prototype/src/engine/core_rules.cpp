@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Ponia
 #include "core_rules.h"
 
+#include "poniaident/messages.h"
+
 #include <algorithm>
 #include <cctype>
 
@@ -193,14 +195,15 @@ CoreSuggestion suggest_core(const std::string& driver, const std::string& driver
     const bool named_family = !suggestion.system.empty() && suggestion.system != stem;
 
     if (driver.empty()) {
-        suggestion.reason = "matched " + dat_core + " dat; no loaded dat knows this driver";
+        suggestion.message = make_message("matched_dat_no_driver", {dat_core});
     } else if (!driver_from.empty()) {
-        suggestion.reason = "matched " + dat_core + " dat; driver " + stem + " from " + driver_from + " dat";
+        suggestion.message = make_message("matched_dat_driver_from", {dat_core, stem, driver_from});
     } else if (named_family) {
-        suggestion.reason = "matched " + dat_core + " dat (" + suggestion.system + " hardware)";
+        suggestion.message = make_message("matched_dat_family", {dat_core, suggestion.system});
     } else {
-        suggestion.reason = "matched " + dat_core + " dat (driver " + stem + ")";
+        suggestion.message = make_message("matched_dat_driver", {dat_core, stem});
     }
+    suggestion.reason = render_english(suggestion.message);
     return suggestion;
 }
 

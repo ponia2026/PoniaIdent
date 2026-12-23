@@ -13,6 +13,13 @@ enum class Confidence { unknown, weak, probable, certain };
 
 const char* to_string(Confidence value);
 
+// A sentence the engine says to a person, as a stable code plus its values, so that a front
+// end can translate it. See messages.h for the code list and the English fallback text.
+struct Message {
+    std::string code;
+    std::vector<std::string> args;
+};
+
 // One rom file as described by a dat file.
 struct RomDef {
     std::string name;
@@ -55,7 +62,8 @@ struct Candidate {
     std::string set;
     std::string system;
     std::string core;
-    std::string core_reason;
+    std::string core_reason;  // English text of `reason`
+    Message reason;           // why this core / why this answer, translatable
     double completeness = 0.0;  // matched roms / roms the set expects
     double purity = 0.0;        // archive entries that belong to this set / all entries
     double score = 0.0;         // honest match score, shown to the user
@@ -144,8 +152,10 @@ struct CoreOption {
 // The answer to "which .so do I run", and what it rests on.
 struct CoreChoice {
     std::string core;
-    std::string reason;
-    std::string note;
+    std::string reason;  // English text of reason_msg, for the command line
+    std::string note;    // English text of the notes, joined
+    Message reason_msg;               // why this core, translatable
+    std::vector<Message> notes;       // extra remarks, translatable
     bool verified = false;  // the romset itself was verified against that core's dat
     bool inferred = false;  // only the collection level fallback says so
     std::vector<CoreOption> options;  // best first, every core that matched files

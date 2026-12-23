@@ -16,13 +16,16 @@ void print_usage() {
         "poniaident %s - ROM set identification\n"
         "\n"
         "usage:\n"
-        "  poniaident scan <folder> --dat <file> [--json] [--all]\n"
+        "  poniaident scan <folder> --dat <file> [--json | --ndjson] [-r] [--all]\n"
         "  poniaident identify <archive.zip> --dat <file> [--json]\n"
         "\n"
         "options:\n"
         "  --dat <file>  MAME or FBNeo style xml dat to match against (required,\n"
         "                may be repeated: earlier dats win ties)\n"
         "  --json        machine readable output for other programs\n"
+        "  --ndjson      one JSON object per line, written folder by folder as the scan\n"
+        "                goes (header, archive, folder, skipped, summary lines)\n"
+        "  --recursive   scan the folder and every folder below it (-r)\n"
         "  --all         list every archive, including ones with no match\n"
         "  --system <s>  which dat family this folder is (mame, fbneo), so two dats\n"
         "                that describe the same romset do not fight over it\n",
@@ -73,6 +76,20 @@ std::string json_needs(const std::vector<poniaident::Candidate::MissingGroup>& g
     return out;
 }
 
+std::string json_message(const poniaident::Message& message) {
+    return "{\"code\":\"" + json_escape(message.code) + "\",\"args\":" + json_array(message.args) + "}";
+}
+
+std::string json_messages(const std::vector<poniaident::Message>& messages) {
+    std::string out = "[";
+    for (std::size_t i = 0; i < messages.size(); ++i) {
+        if (i) out += ',';
+        out += json_message(messages[i]);
+    }
+    out += ']';
+    return out;
+}
+
 void print_candidate_json(const poniaident::Candidate& candidate) {
     std::printf(
         "{\"set\":\"%s\",\"system\":\"%s\",\"core\":\"%s\",\"core_reason\":\"%s\","
@@ -82,7 +99,8 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         "\"missing\":%s,\"needs\":%s,\"split_package\":%s,\"needs_parent\":\"%s\","
         "\"relation_only\":%s,\"dat\":\"%s\",\"alias\":%s,\"alias_exact\":%s,"
         "\"wrong_system\":%s,\"revised\":%s,\"changed\":%zu,"
-        "\"driver_status\":\"%s\",\"baddump\":%zu,\"nodump\":%zu,\"merged\":%s,\"extras\":%zu}",
+        "\"driver_status\":\"%s\",\"baddump\":%zu,\"nodump\":%zu,\"merged\":%s,\"extras\":%zu,"
+        "\"reason\":%s}",
         json_escape(candidate.set).c_str(), json_escape(candidate.system).c_str(),
         json_escape(candidate.core).c_str(), json_escape(candidate.core_reason).c_str(),
         poniaident::to_string(candidate.confidence), candidate.score, candidate.completeness,
@@ -97,7 +115,8 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         candidate.alias ? "true" : "false", candidate.alias_exact ? "true" : "false",
         candidate.wrong_system ? "true" : "false", candidate.revised ? "true" : "false",
         candidate.changed, json_escape(candidate.driver_status).c_str(), candidate.baddump,
-        candidate.nodump, candidate.merged ? "true" : "false", candidate.extras);
+        candidate.nodump, candidate.merged ? "true" : "false", candidate.extras,
+        json_message(candidate.reason).c_str());
 }
 
 std::string json_core_choice(const poniaident::CoreChoice& choice) {
@@ -105,7 +124,11 @@ std::string json_core_choice(const poniaident::CoreChoice& choice) {
     out += json_escape(choice.core);
     out += "\",\"reason\":\"";
     out += json_escape(choice.reason);
-    out += "\",\"note\":\"";
+    out += "\",\"reason_msg\":";
+    out += json_message(choice.reason_msg);
+    out += ",\"notes\":";
+    out += json_messages(choice.notes);
+    out += ",\"note\":\"";
     out += json_escape(choice.note);
     out += "\",\"verified\":";
     out += choice.verified ? "true" : "false";
@@ -137,24 +160,49 @@ std::string json_core_choice(const poniaident::CoreChoice& choice) {
     return out;
 }
 
+// One archive as a JSON object; `type` is the NDJSON line type, empty for the plain document.
+void print_archive_json(const poniaident::Identification& result, const char* type) {
+    std::printf("{");
+    if (type && *type) std::printf("\"type\":\"%s\",", type);
+    std::printf("\"path\":\"%s\",\"dat_core\":\"%s\",\"entries\":%zu,\"core_choice\":%s,"
+                "\"candidates\":[",
+                json_escape(result.path).c_str(), json_escape(result.dat_core).c_str(),
+                result.entry_count, json_core_choice(result.core_choice).c_str());
+    for (std::size_t c = 0; c < result.candidates.size(); ++c) {
+        if (c) std::printf(",");
+        print_candidate_json(result.candidates[c]);
+    }
+    std::printf("]}");
+}
+
 void print_json(const std::vector<poniaident::Identification>& results,
                 const std::vector<std::string>& dats) {
     std::printf("{\"tool\":\"poniaident\",\"version\":\"%s\",\"dats\":%s,\"archives\":[", kVersion,
                 json_array(dats).c_str());
     for (std::size_t i = 0; i < results.size(); ++i) {
-        const poniaident::Identification& result = results[i];
         if (i) std::printf(",");
-        std::printf("{\"path\":\"%s\",\"dat_core\":\"%s\",\"entries\":%zu,\"core_choice\":%s,"
-                    "\"candidates\":[",
-                    json_escape(result.path).c_str(), json_escape(result.dat_core).c_str(),
-                    result.entry_count, json_core_choice(result.core_choice).c_str());
-        for (std::size_t c = 0; c < result.candidates.size(); ++c) {
-            if (c) std::printf(",");
-            print_candidate_json(result.candidates[c]);
-        }
-        std::printf("]}");
+        print_archive_json(results[i], nullptr);
     }
     std::printf("]}\n");
+}
+
+// Line oriented output for a front end that wants to show progress: one JSON object per line,
+// flushed as soon as it is known. Lines are typed: header, archive, folder, skipped, summary.
+void print_ndjson_header(const std::vector<std::string>& dats) {
+    std::printf("{\"type\":\"header\",\"tool\":\"poniaident\",\"version\":\"%s\",\"dats\":%s}\n",
+                kVersion, json_array(dats).c_str());
+    std::fflush(stdout);
+}
+
+void print_ndjson_folder(const std::string& folder,
+                         const std::vector<poniaident::Identification>& results) {
+    for (const poniaident::Identification& result : results) {
+        print_archive_json(result, "archive");
+        std::printf("\n");
+    }
+    std::printf("{\"type\":\"folder\",\"path\":\"%s\",\"archives\":%zu}\n",
+                json_escape(folder).c_str(), results.size());
+    std::fflush(stdout);
 }
 
 std::string short_name(const std::string& path) {
@@ -288,6 +336,8 @@ int main(int argc, char** argv) {
     std::string system;
     std::vector<std::string> dat_paths;
     bool json = false;
+    bool ndjson = false;
+    bool recursive = false;
     bool show_all = false;
     poniaident::Target build_target = poniaident::Target::AndroidV7a;
 
@@ -310,6 +360,10 @@ int main(int argc, char** argv) {
             }
         } else if (arg == "--json") {
             json = true;
+        } else if (arg == "--ndjson") {
+            ndjson = true;
+        } else if (arg == "--recursive" || arg == "-r") {
+            recursive = true;
         } else if (arg == "--system") {
             if (i + 1 >= argc) {
                 std::fprintf(stderr, "--system needs a name\n");
@@ -359,16 +413,60 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "cannot read archive: %s\n", err.c_str());
             return 1;
         }
+        if (ndjson) {
+            print_ndjson_header(identifier.dats());
+            print_ndjson_folder(target, {identification});
+        }
         results.push_back(std::move(identification));
     } else {
-        if (!identifier.scan_folder(target, results, errors)) {
+        if (ndjson) print_ndjson_header(identifier.dats());
+        bool readable = true;
+        if (recursive || ndjson) {
+            // scan_tree with one folder is the same as scan_folder; it is what lets the lines
+            // appear folder by folder.
+            poniaident::Identifier::FolderSink sink;
+            if (ndjson) {
+                sink = [](const std::string& folder,
+                          const std::vector<poniaident::Identification>& folder_results) {
+                    print_ndjson_folder(folder, folder_results);
+                    return true;
+                };
+            }
+            if (recursive) {
+                readable = identifier.scan_tree(target, results, errors, sink);
+            } else {
+                readable = identifier.scan_folder(target, results, errors);
+                if (readable && sink) sink(target, results);
+            }
+        } else {
+            readable = identifier.scan_folder(target, results, errors);
+        }
+        if (!readable) {
             for (const std::string& message : errors) std::fprintf(stderr, "%s\n", message.c_str());
             return 1;
         }
-        for (const std::string& message : errors) std::fprintf(stderr, "skipped %s\n", message.c_str());
+        for (const std::string& message : errors) {
+            if (ndjson) {
+                std::printf("{\"type\":\"skipped\",\"error\":\"%s\"}\n", json_escape(message).c_str());
+            } else {
+                std::fprintf(stderr, "skipped %s\n", message.c_str());
+            }
+        }
     }
 
-    if (json) {
+    if (ndjson) {
+        std::size_t counts[4] = {0, 0, 0, 0};
+        for (const poniaident::Identification& result : results) {
+            const poniaident::Confidence level = result.candidates.empty()
+                                                     ? poniaident::Confidence::unknown
+                                                     : result.candidates.front().confidence;
+            ++counts[static_cast<int>(level)];
+        }
+        std::printf("{\"type\":\"summary\",\"archives\":%zu,\"certain\":%zu,\"probable\":%zu,"
+                    "\"weak\":%zu,\"unknown\":%zu}\n",
+                    results.size(), counts[3], counts[2], counts[1], counts[0]);
+        std::fflush(stdout);
+    } else if (json) {
         print_json(results, identifier.dats());
     } else {
         std::string cores;
