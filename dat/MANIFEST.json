@@ -5,32 +5,6 @@
   "note": "dat/*.dat and mame.xml are gitignored (see .gitignore); this file is the version pin and stays tracked",
   "datasets": [
     {
-      "id": "fbneo-arcade",
-      "role": "arcade",
-      "source": "libretro/FBNeo",
-      "commit": "88e7f4a5966d1f5f6e9a6ea889c406dce7b3d4ab",
-      "commit_date": "2026-12-21T19:43:12Z",
-      "upstream_path": "dats/FinalBurn Neo (ClrMame Pro XML, Arcade only).dat",
-      "file": "FinalBurn Neo (ClrMame Pro XML, Arcade only).dat",
-      "format": "logiqx-xml",
-      "sets": 9269,
-      "bytes": 15365348,
-      "sha256": "8daf98da7b483d234ff90fd8a3c1f8d2fca7ef6103c7f68b77e51536cd08b64f"
-    },
-    {
-      "id": "fbneo-neogeo",
-      "role": "neogeo",
-      "source": "libretro/FBNeo",
-      "commit": "88e7f4a5966d1f5f6e9a6ea889c406dce7b3d4ab",
-      "commit_date": "2026-12-21T19:43:12Z",
-      "upstream_path": "dats/FinalBurn Neo (ClrMame Pro XML, Neogeo only).dat",
-      "file": "FinalBurn Neo (ClrMame Pro XML, Neogeo only).dat",
-      "format": "logiqx-xml",
-      "sets": 703,
-      "bytes": 2876287,
-      "sha256": "56e2d3733dd2e12e29ceae69cca73d3780f67593cd30a79508f4b42867284792"
-    },
-    {
       "id": "mame-xml",
       "role": "machine-list",
       "source": "mamedev/mame",
@@ -45,6 +19,36 @@
       "sha256": "340f4e9362ec1b5f208de43a6330dd3551dfa63b3d67bf198e540380b03fbeeb",
       "tracked": false,
       "note": "gitignored; regenerates in ~12s from the same mame.exe, so it is reproducible rather than stored"
+    }
+  ],
+  "packs": [
+    {
+      "id": "arcade",
+      "file": "poniaident-arcade.pidb",
+      "bytes": 17580182,
+      "sha256": "97065a7502e342e20f12b5154b4e3306c1069c3002682654a2619dabc810e735",
+      "built_with": "poniaident 1.0.0-rc1",
+      "sources": [
+        {
+          "file": "mame2003-plus.xml",
+          "bytes": 25182844,
+          "sha256": "22900418ac20db24e47752882093031348c650338af57fcdc0fccd04339b327c",
+          "sets": 6027
+        },
+        {
+          "file": "mame2010.xml",
+          "bytes": 43352284,
+          "sha256": "20eb4b0a9404cc2b0df6489d0370e215ec5f3d255c1321f7037df899dfdeec36",
+          "sets": 8833
+        },
+        {
+          "file": "mame.xml",
+          "bytes": 326688140,
+          "sha256": "340f4e9362ec1b5f208de43a6330dd3551dfa63b3d67bf198e540380b03fbeeb",
+          "sets": 50368
+        }
+      ],
+      "sets": 65228
     }
   ]
 }

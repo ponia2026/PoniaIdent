@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Ponia-Commercial
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
 // Copyright (c) 2026 Ponia
 #include <map>
 
@@ -241,7 +241,18 @@ bool Identifier::load_dat(const std::string& path, std::string& err) {
 bool Identifier::load_pack(const std::string& path, std::string& err) {
     std::vector<PackSource> sources;
     if (!read_pack(path, sources, err)) return false;
+    adopt_pack(sources);
+    return true;
+}
 
+bool Identifier::load_pack_memory(const void* buffer, std::size_t length, std::string& err) {
+    std::vector<PackSource> sources;
+    if (!read_pack_memory(buffer, length, sources, err)) return false;
+    adopt_pack(sources);
+    return true;
+}
+
+void Identifier::adopt_pack(std::vector<PackSource>& sources) {
     for (PackSource& source : sources) {
         Impl::Loaded loaded;
         loaded.index.reset(new DatIndex());
@@ -255,7 +266,6 @@ bool Identifier::load_pack(const std::string& path, std::string& err) {
         impl_->index_drivers(*loaded.index, loaded.core);
         impl_->dats.push_back(std::move(loaded));
     }
-    return true;
 }
 
 std::size_t Identifier::set_count() const { return impl_->total_sets; }

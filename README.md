@@ -80,8 +80,8 @@ translate it.
 
 PoniaIdent never ships dats. They are fetched on your own machine from the upstream project:
 
-- **FBNeo** (`libretro/FBNeo`, folder `dats/`): `FinalBurn Neo (ClrMame Pro XML, Arcade only).dat` and
-  `... Neogeo only).dat`. The fetch script pins a commit instead of following `master`: it asks the GitHub API for
+- **FBNeo** (optional, user's own machine only; its license is non-commercial, so it is not part of any shipped
+  pack): `libretro/FBNeo`, folder `dats/`, `FinalBurn Neo (ClrMame Pro XML, Arcade only).dat`. The fetch script pins a commit instead of following `master`: it asks the GitHub API for
   the current `master` SHA (or takes `-Ref <sha>`), downloads each file from `raw.githubusercontent.com/<sha>/dats/`,
   checks the size against the API's, computes SHA-256, copies it to the destination, recomputes the hash after the copy,
   rejects a file whose head, middle or tail 4 KB block is all zeros (a damaged copy), and writes `MANIFEST.json` with the
@@ -100,17 +100,17 @@ ordered core list and the message codes, and what is not covered yet.
 
 ## Licensing
 
-Dual-licensed: **GPL-3.0-or-later** for open-source use, or a **commercial license** for closed products and paid
+Dual-licensed: **AGPL-3.0-or-later** for open-source use, or a **commercial license** for closed products and paid
 distributions.
 
 - `LICENSING.md` - which option applies, what is out of scope, the header every source file must carry, contribution policy
-- `LICENSE` - full text of GPL-3.0-or-later
+- `LICENSE` - full text of AGPL-3.0-or-later
 - `LICENSE-COMMERCIAL.md` - commercial terms and how to obtain one
 - `NOTICE.md` - third-party components, and what is never included
 
 A paid edition, if released, is a separate proprietary program: it is not in this repository, it runs the free command
 line tool as a separate process, and it does not link against this code.
 
-SPDX-License-Identifier: `GPL-3.0-or-later OR LicenseRef-Ponia-Commercial`
+SPDX-License-Identifier: `AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial`
 
 Copyright (c) 2026 Ponia.

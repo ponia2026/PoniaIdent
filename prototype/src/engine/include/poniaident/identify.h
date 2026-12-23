@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Ponia-Commercial
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
 // Copyright (c) 2026 Ponia
 #pragma once
 
@@ -11,6 +11,8 @@
 #include "poniaident/types.h"
 
 namespace poniaident {
+
+struct PackSource;  // pack.h
 
 // Answers "does this provider set ship that rom?", where the provider is an ancestor of the
 // set being identified (its clone parent, or the bios it declares with romof) and its zip
@@ -39,6 +41,10 @@ public:
     // dat file and no parsing is needed. Every source in the pack is kept as its own match
     // source, in file order. Returns false and fills err when the pack is unreadable.
     bool load_pack(const std::string& path, std::string& err);
+
+    // The same for a pack that is already in memory, such as one embedded in the program as a
+    // resource. The buffer is only read during the call; nothing keeps a pointer into it.
+    bool load_pack_memory(const void* buffer, std::size_t length, std::string& err);
 
     // Number of sets described by all loaded dats together.
     std::size_t set_count() const;
@@ -92,6 +98,8 @@ public:
                    bool inherit = true) const;
 
 private:
+    void adopt_pack(std::vector<PackSource>& sources);
+
     struct Impl;
     Impl* impl_;
 };

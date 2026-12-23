@@ -6,13 +6,14 @@ parties; that agreement prevails over this description in every respect.
 ## When you need it
 
 You need the commercial option when you want to use PoniaIdent, or a derivative of it, without the obligations of
-GPL-3.0-or-later. Typically:
+AGPL-3.0-or-later. Typically:
 
 - shipping it inside a closed-source or paid product,
 - bundling it with a paid distribution, integration service or paid appliance,
-- keeping your modifications private.
+- keeping your modifications private,
+- offering it as a network service without publishing your source (AGPL section 13).
 
-Everyone else may keep using PoniaIdent under GPL-3.0-or-later, free of charge.
+Everyone else may keep using PoniaIdent under AGPL-3.0-or-later, free of charge.
 
 ## What it grants
 

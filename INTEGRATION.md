@@ -17,8 +17,8 @@ core.
 
 ## Boundaries (please keep them)
 
-- **License.** The engine and CLI are `GPL-3.0-or-later OR LicenseRef-Ponia-Commercial`. PoniaEmu is GPL-3.0, so using
-  the GPL option is fine. Keep the SPDX headers.
+- **License.** The engine and CLI are `AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial`. PoniaEmu is GPL-3.0, and GPLv3 and
+  AGPLv3 may be combined (AGPL section 13), so using the AGPL option is fine. Keep the SPDX headers.
 - **One way only.** Code flows PoniaIdent -> PoniaEmu, never back. Do not copy PoniaEmu or Pegasus code into
   PoniaIdent, and do not vendor the engine into the PoniaEmu tree: a pull request that touches vendored engine files
   would leave those lines GPL-only. Depend on a **tagged release** instead (below).
@@ -80,49 +80,50 @@ experiment. On Android it means shipping an extra executable, which is why the l
 ## The answer pack
 
 `poniaident pack out.pidb --dat a.xml --dat b.xml` compiles dats once into a compact file (facts only: set name,
-parent, rating, title, rom file names, sizes and crc32). The three common arcade dats (FBNeo, mame2010,
-mame2003-plus: 24,129 sets) become a 9.6 MB file, about 2.7 MB compressed, that loads in 0.25 s with about 80 MB, and
-the answers are byte for byte what the dats give. A damaged or foreign file is refused, never half read.
+parent, rating, title, rom file names, sizes and crc32). The arcade pack (MAME 0.289, mame2010, mame2003-plus: 65,228 sets)
+is a 17.6 MB file, a few MB compressed, that loads in about 0.4 s with about 130 MB; the answers are byte for byte what
+the dats give. A damaged or foreign file is refused, never half read, and the format is versioned.
 
-**Where the pack comes from: build it on the user's machine, from dats downloaded there.** Nothing is shipped. This
-repository holds no dat and no pack (it tracks only `dat/MANIFEST.json`; any dats next to a checkout are local and
-git-ignored), and the dats keep their own terms (MAME and FBNeo are non-commercial), so a front end fetches them the
-way it already fetches cores on first use, and compiles them once:
-
-| File (upstream URL) | Size | Gives |
-|---|---|---|
-| `https://raw.githubusercontent.com/libretro/FBNeo/<commit>/dats/FinalBurn%20Neo%20(ClrMame%20Pro%20XML,%20Arcade%20only).dat` | 15.4 MB | fbneo |
-| same folder, `...Neogeo%20only).dat` | 2.9 MB | fbneo (Neo Geo) |
-| `https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/mame/MAME%202010%20XML.xml` | 43.4 MB | mame2010 |
-| same folder, `MAME%202003-Plus%20XML.xml` | 20.1 MB | mame2003_plus |
-
-About 82 MB, once. Pin the FBNeo `<commit>` (the dats move with the core) and record the URLs and versions you used.
-The core name of each source comes from the **file name**, so keep `FinalBurn Neo`, `MAME 2010` and `MAME 2003-Plus`
-in the names you save (or pass your own names containing `fbneo`, `mame2010`, `mame2003-plus`). The FBNeo arcade dat
-and the MAME 2010 xml are the same size, byte for byte, as the files our numbers were measured on; the 2003-Plus file
-is an older snapshot of that core's list (4,858 sets) than the one used in the measurements, so a few newer sets in
-that core are not recognized. The libretro-database repository is CC BY-SA 4.0: one more reason to download on the
-user's machine instead of redistributing.
+**Ship the pack inside the application.** It is built by us, not by the user: no download, no network, nothing to
+wait for. The front end embeds the file (a Qt resource is compressed by `rcc`, so the installer grows by about
+3 MB) and loads it from memory:
 
 ```cpp
-#include <poniaident/pack.h>
-// after the downloads, off the UI thread:
-std::size_t sets = 0; std::string err;
-bool ok = poniaident::build_pack({fbneo_arcade, fbneo_neogeo, mame2010_xml, mame2003plus_xml},
-                                 data_dir + "/poniaident.pidb", sets, err);   // ~10 MB, about a second
-// then, at every start:
-if (file_exists(pack)) ident.load_pack(pack, err);      // no pack -> no identification, nothing else changes
+#include <poniaident/identify.h>
+// at start, once, off the UI thread:
+QFile f(":/poniaident-arcade.pidb");
+if (f.open(QIODevice::ReadOnly)) {
+    const QByteArray bytes = f.readAll();                  // or QResource data() for a mapped view
+    std::string err;
+    if (!ident.load_pack_memory(bytes.constData(), static_cast<std::size_t>(bytes.size()), err)) {
+        /* log err and carry on without identification: the pack is an enhancement, not a dependency */
+    }
+}
 ```
 
-Behavior when there is no pack: skip identification and keep what the front end does today. The pack is optional; the
-rest of the engine does not depend on it being there. Rebuild it when the user updates the data or the pack format
-version changes (`load_pack` refuses a file it does not understand). A download that fails leaves the previous pack in
-place.
+`load_pack_memory` only reads the buffer during the call, so free it right after. `load_pack(path)` does the same
+from a file, for a pack the user or an updater put on disk.
 
-The format is versioned; a reader that does not know a version refuses it.
+**Where the file comes from.** `prototype/tools/build_arcade_pack.py` builds it from the three lists and writes what went
+in (file names, sizes, sha256, set counts) and the pack's own sha256 into `dat/MANIFEST.json`. The pack is **not in
+git**: this repository tracks only that manifest. Take the file from the maintainers (for the current build:
+`dat/poniaident-arcade.pidb`, sha256 in the manifest), check the hash, and commit it to the front end's resources. A new
+pack only changes when the dats or the format do; pin it by hash like any other binary dependency.
 
-Dat version matters: a pack built from today's MAME describes today's romsets, not a collection made for 0.139.
-Include the dats that match the collections your users really have.
+Sources and terms: the pack is built from MAME's own `-listxml` output (0.289, GPL-2.0-or-later) and from the MAME 2010
+and MAME 2003-Plus lists published in `libretro/libretro-database` (`metadat/mame/`, CC BY-SA 4.0) and with the
+mame2003-plus core. **No FBNeo data is in the pack**: its license is non-commercial. A user who runs the FBNeo core
+can still load FBNeo's own dat on their machine with `--dat` / `load_dat`. The pack contains only facts read from them (names,
+titles, sizes, crc32 values), no ROM data and no dat file. Credit the sources in the front end's about/credits page, and
+treat the licensing of redistributing the pack as open until it has been checked (see `NOTICE.md`).
+
+Behavior when there is no pack (a damaged resource, a build without it): skip identification and keep what the front
+end does today; nothing else in the engine depends on it. Dats can still be loaded directly with `load_dat` (they are
+the input of the pack, and the route for users who bring their own).
+
+Dat version matters: a pack built from today's MAME describes today's romsets, not a collection made for 0.139. This
+pack is built from today's MAME and the lists of the two libretro MAME cores. FBNeo romsets are mostly the same files
+as MAME's, so they are recognised too; only FBNeo's own hacks and bootlegs are not.
 
 ## Turning answers into behavior
 
@@ -179,8 +180,7 @@ Measured on a small Linux VM, no optimization work yet:
 
 | | time | memory |
 |---|---|---|
-| load the 3-dat arcade pack | 0.25 s | ~80 MB |
-| load FBNeo x2 + MAME 0.289 as a pack (60,340 sets, 17 MB file) | ~0.4 s | ~150 MB |
+| load the 3-list arcade pack (MAME 0.289 + two libretro lists, 65,228 sets, 17.6 MB file) | ~0.4 s | ~130 MB |
 | scan 2,842 archives | ~9 s | small |
 
 On a 2 GB box, load the pack only when a scan or an unknown file needs it and free it afterwards; keep the results.

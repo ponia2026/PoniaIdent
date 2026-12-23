@@ -2,19 +2,20 @@
 
 PoniaIdent is dual-licensed. Both options cover the same code; you pick one.
 
-| | GPL-3.0-or-later | Commercial |
+| | AGPL-3.0-or-later | Commercial |
 |---|---|---|
 | Cost | Free | Paid, per signed agreement |
 | Your source code | Must be offered to your users | Stays closed |
-| Derivative works | Must also be GPL-3.0-or-later | No copyleft obligation |
+| Derivative works | Must also be AGPL-3.0-or-later | No copyleft obligation |
+| Network use | Users of a network service get the source too (AGPL section 13) | None |
 | Typical user | Hobbyists, open-source projects, personal use | Integrators, vendors, paid distributions |
 
-- Free option, full text: `LICENSE` (GNU GPL v3, "or any later version")
+- Free option, full text: `LICENSE` (GNU AGPL v3, "or any later version")
 - Commercial option: `LICENSE-COMMERCIAL.md`
 
 SPDX-License-Identifier for the project as a whole:
 
-    GPL-3.0-or-later OR LicenseRef-Ponia-Commercial
+    AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
 
 `LicenseRef-Ponia-Commercial` is a local identifier: it is not an OSI license and has no public text other than
 `LICENSE-COMMERCIAL.md` and the signed agreement.
@@ -26,17 +27,17 @@ repository.
 
 It does **not** cover the planned Pro edition. Pro is a separate program distributed under the commercial license only:
 its source is never published, and it is not part of this repository. This is deliberate - if Pro functionality lived in
-the GPL tree, any buyer could redistribute or rebuild it, and the paid edition would be worth nothing.
+the AGPL tree, any buyer could redistribute or rebuild it, and the paid edition would be worth nothing.
 
-The boundary that keeps this legal: **Pro must not link against the GPL engine.** It runs the free command line tool as
+The boundary that keeps this legal: **Pro must not link against the AGPL engine.** It runs the free command line tool as
 a separate process and exchanges files or JSON with it. No shared memory, no shared objects, no headers that expose the
-engine's internals. Anything tighter makes Pro a derivative work of GPL code, and then it can no longer be sold closed.
+engine's internals. Anything tighter makes Pro a derivative work of AGPL code, and then it can no longer be sold closed.
 
 ## Source file header
 
 Every source file in this repository carries:
 
-    // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Ponia-Commercial
+    // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
     // Copyright (c) 2026 Ponia
 
 Third-party files keep their own header and are listed in `NOTICE.md`.
@@ -49,15 +50,16 @@ Dual licensing only works while a single party owns the right to relicense. So:
   contribution under both options. Do not merge a pull request that has not accepted it.
 - **Do not copy code from PoniaEmu, Pegasus Frontend or any other GPL project into this repository.** Such code can
   never be sold under the commercial option, because relicensing needs the permission of every copyright holder. One
-  copied function turns that file - and everything linked into it - into GPL-only.
+  copied function turns that file - and everything linked into it - into GPL-only (and GPL-only code cannot be
+  relicensed to AGPL either unless its license allows it).
 - Keep the identification core free of Qt and of any UI framework, so the same sources build into the free application
   and into a commercial integration without touching either license.
 
 ## Data files
 
-No romset metadata is bundled. The user imports a dat/xml file, or the tool fetches it on the user's machine from the
-project that publishes it. Bundling would drag the upstream project's license into a commercial product; see
-`NOTICE.md`.
+No romset metadata is bundled in this repository. The user imports a dat/xml file, or a front end ships a prebuilt
+answer pack. The pack is built only from sources whose terms allow it (no non-commercial lists, see `NOTICE.md`); a
+commercial product keeps the pack's own license notices.
 
 ## What is never licensed
 

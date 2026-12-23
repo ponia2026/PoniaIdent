@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Ponia-Commercial
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
 // Copyright (c) 2026 Ponia
 #pragma once
 
@@ -29,5 +29,10 @@ bool build_pack(const std::vector<std::string>& dat_paths, const std::string& ou
 
 bool write_pack(const std::string& path, const std::vector<PackSource>& sources, std::string& err);
 bool read_pack(const std::string& path, std::vector<PackSource>& out, std::string& err);
+
+// The same, from a buffer that is already in memory: a pack embedded in the program (a Qt
+// resource, a linked-in array) needs no file. The buffer is only read during the call.
+bool read_pack_memory(const void* buffer, std::size_t length, std::vector<PackSource>& out,
+                      std::string& err);
 
 }  // namespace poniaident

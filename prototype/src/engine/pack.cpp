@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Ponia-Commercial
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
 // Copyright (c) 2026 Ponia
 #include "poniaident/pack.h"
 
@@ -178,12 +178,22 @@ bool read_pack(const std::string& path, std::vector<PackSource>& out, std::strin
             }
         }
     }
-    if (data.size() < 16 || std::memcmp(data.data(), kMagic, sizeof kMagic) != 0) {
-        err = "not an answer pack: " + path;
+    if (!read_pack_memory(data.data(), data.size(), out, err)) {
+        if (err.rfind("not an answer pack", 0) == 0) err += ": " + path;
+        return false;
+    }
+    return true;
+}
+
+bool read_pack_memory(const void* buffer, std::size_t length, std::vector<PackSource>& out,
+                      std::string& err) {
+    const std::uint8_t* data = static_cast<const std::uint8_t*>(buffer);
+    if (!data || length < 16 || std::memcmp(data, kMagic, sizeof kMagic) != 0) {
+        err = "not an answer pack";
         return false;
     }
 
-    Reader in(data.data() + sizeof kMagic, data.size() - sizeof kMagic);
+    Reader in(data + sizeof kMagic, length - sizeof kMagic);
     const std::uint32_t version = in.u32();
     if (version != kFormatVersion) {
         err = "answer pack format " + std::to_string(version) + " is not supported by this build";
