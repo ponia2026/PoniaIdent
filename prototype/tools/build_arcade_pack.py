@@ -3,12 +3,12 @@
 # Copyright (c) 2026 Ponia
 """Builds the arcade answer pack and records exactly what went into it.
 
-    build_arcade_pack.py --poniaident build/poniaident --out poniaident-arcade.pidb         --mame mame.xml         --mame2010 "MAME 2010 XML.xml"         --mame2003plus "MAME 2003-Plus XML.xml"         [--mame2003plus-core mame2003-plus.xml]         [--manifest dat/MANIFEST.json]
+    build_arcade_pack.py --poniaident build/poniaident --out poniaident-arcade.pidb         --mame mame.xml         --mame2003plus "MAME 2003-Plus XML.xml"         [--mame2003plus-core mame2003-plus.xml]         [--manifest dat/MANIFEST.json]
 
 The lists are given as local files (this tool never downloads); the usual sources are
   MAME         the output of `mame -listxml` of the MAME release the front end's core matches (GPL-2.0-or-later)
-  MAME 2010    https://github.com/libretro/libretro-database  metadat/mame/MAME 2010 XML.xml
   MAME 2003+   https://github.com/libretro/libretro-database  metadat/mame/MAME 2003-Plus XML.xml
+The MAME 2010 list (0.139 lineage, commercial use forbidden, no license file) is not part of the pack.
 No list with a non-commercial license goes into this pack. A list of such a core can be loaded by the
 user on their own machine with --dat; it is never part of the shipped pack.
 
@@ -16,7 +16,7 @@ user on their own machine with --dat; it is never part of the shipped pack.
 cut off in the middle of the file, so only the complete sets of it are kept, and the sets that
 only the libretro-database copy has are added behind them (same sets, never duplicated).
 
-The pack order is the tie-break order of the engine: the two light cores first, the current MAME last.
+The pack order is the tie-break order of the engine: the light core first, the current MAME last.
 With --manifest, a "packs" entry (inputs with hashes and set counts, the pack's own hash and
 size, the engine version) is added to or replaced in that JSON file.
 """
@@ -64,6 +64,16 @@ def merge_2003plus(core_path, extra_path, out_path):
     return len(have), len(added)
 
 
+# What each input is, by file name, recorded next to its hash so the license travels with the pack.
+LICENSES = {
+    "mame.xml": {"origin": "mame -listxml, MAME 0.289", "license": "GPL-2.0-or-later (program output; see PACK-LICENSE.md)"},
+    "mame2003-plus.xml": {"origin": "libretro-database metadat/mame + mame2003-plus core list",
+                          "license": "CC BY-SA 4.0 (file); MAME 0.78 information is free for any use"},
+    "MAME 2003-Plus XML.xml": {"origin": "libretro-database metadat/mame + mame2003-plus core list",
+                               "license": "CC BY-SA 4.0 (file); MAME 0.78 information is free for any use"},
+}
+
+
 def describe(path, sets=None):
     return {
         "file": os.path.basename(path),
@@ -78,7 +88,7 @@ def main():
     ap.add_argument("--poniaident", required=True, help="the poniaident command line tool")
     ap.add_argument("--out", required=True)
     ap.add_argument("--mame", required=True)
-    ap.add_argument("--mame2010", required=True)
+    ap.add_argument("--mame2010", help="not part of the shipped pack: its license forbids commercial use")
     ap.add_argument("--mame2003plus", required=True)
     ap.add_argument("--mame2003plus-core")
     ap.add_argument("--manifest")
@@ -93,7 +103,7 @@ def main():
         kept, added = merge_2003plus(args.mame2003plus_core, args.mame2003plus, third)
         note = "mame2003-plus: %d complete sets from the core's list + %d only in the other copy" % (kept, added)
 
-    inputs = [third, args.mame2010, args.mame]
+    inputs = [third] + ([args.mame2010] if args.mame2010 else []) + [args.mame]
     cmd = [args.poniaident, "pack", args.out]
     for path in inputs:
         cmd += ["--dat", path]
@@ -106,7 +116,7 @@ def main():
         "bytes": os.path.getsize(args.out),
         "sha256": sha256(args.out),
         "built_with": version,
-        "sources": [describe(p) for p in inputs],
+        "sources": [dict(describe(p), **LICENSES.get(os.path.basename(p), {})) for p in inputs],
     }
     entry["sets"] = sum(s["sets"] for s in entry["sources"])
     if note:

@@ -122,8 +122,8 @@ experiment. On Android it means shipping an extra executable, which is why the l
 ## The answer pack
 
 `poniaident pack out.pidb --dat a.xml --dat b.xml` compiles dats once into a compact file (facts only: set name,
-parent, rating, title, rom file names, sizes and crc32). The arcade pack (MAME 0.289, mame2010, mame2003-plus: 65,228 sets)
-is a 17.6 MB file, a few MB compressed, that loads in about 0.4 s with about 130 MB; the answers are byte for byte what
+parent, rating, title, rom file names, sizes and crc32). The arcade pack (MAME 0.289 and mame2003-plus: 56,395 sets)
+is a 15.0 MB file, a few MB compressed, that loads in about 0.4 s with about 120 MB; the answers are byte for byte what
 the dats give. A damaged or foreign file is refused, never half read, and the format is versioned.
 
 **Ship the pack inside the application.** It is built by us, not by the user: no download, no network, nothing to
@@ -152,9 +152,9 @@ git**: this repository tracks only that manifest. Take the file from the maintai
 `dat/poniaident-arcade.pidb`, sha256 in the manifest), check the hash, and commit it to the front end's resources. A new
 pack only changes when the dats or the format do; pin it by hash like any other binary dependency.
 
-Sources and terms: the pack is built from MAME's own `-listxml` output (0.289, GPL-2.0-or-later) and from the MAME 2010
-and MAME 2003-Plus lists published in `libretro/libretro-database` (`metadat/mame/`, CC BY-SA 4.0) and with the
-mame2003-plus core. **No FBNeo data is in the pack**: its license is non-commercial. A user who runs the FBNeo core
+Sources and terms: the pack is built from MAME's own `-listxml` output (0.289, GPL-2.0-or-later) and from the MAME 2003-Plus
+list published in `libretro/libretro-database` (`metadat/mame/`, CC BY-SA 4.0) and with the mame2003-plus core. The pack
+is offered under CC BY-SA 4.0: ship `PACK-LICENSE.md` and `ATTRIBUTION.md` with it. **No FBNeo data is in the pack**: its license is non-commercial. A user who runs the FBNeo core
 can still load FBNeo's own dat on their machine with `--dat` / `load_dat`. The pack contains only facts read from them (names,
 titles, sizes, crc32 values), no ROM data and no dat file. Credit the sources in the front end's about/credits page, and
 treat the licensing of redistributing the pack as open until it has been checked (see `NOTICE.md`).
@@ -164,7 +164,7 @@ end does today; nothing else in the engine depends on it. Dats can still be load
 the input of the pack, and the route for users who bring their own).
 
 Dat version matters: a pack built from today's MAME describes today's romsets, not a collection made for 0.139. This
-pack is built from today's MAME and the lists of the two libretro MAME cores. FBNeo romsets are mostly the same files
+pack is built from today's MAME and the MAME 2003-Plus list. FBNeo romsets are mostly the same files
 as MAME's, so they are recognised too; only FBNeo's own hacks and bootlegs are not.
 
 ## Turning answers into behavior
@@ -222,7 +222,7 @@ Measured on a small Linux VM, no optimization work yet:
 
 | | time | memory |
 |---|---|---|
-| load the 3-list arcade pack (MAME 0.289 + two libretro lists, 65,228 sets, 17.6 MB file) | ~0.4 s | ~130 MB |
+| load the arcade pack (MAME 0.289 + MAME 2003-Plus list, 56,395 sets, 15.0 MB file) | ~0.4 s | ~120 MB |
 | scan 2,842 archives | ~9 s | small |
 
 On a 2 GB box, load the pack only when a scan or an unknown file needs it and free it afterwards; keep the results.

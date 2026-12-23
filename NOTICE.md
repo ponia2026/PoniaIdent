@@ -17,14 +17,19 @@ values; no ROM data and no dat file. The arcade pack used by the free front end 
 `prototype/tools/build_arcade_pack.py` from these lists, and `dat/MANIFEST.json` records their hashes:
 
 - MAME's `-listxml` output (MAME 0.289, mamedev/mame; GPL-2.0-or-later since 0.172),
-- the MAME 2010 and MAME 2003-Plus lists published in libretro/libretro-database (`metadat/mame/`, CC BY-SA 4.0) and
-  with the mame2003-plus core (the MAME non-commercial license).
+- the MAME 2003-Plus list published in libretro/libretro-database (`metadat/mame/`, CC BY-SA 4.0) and with the
+  mame2003-plus core.
+
+The MAME 2010 list is not used: it comes from MAME 0.139, whose license forbids commercial use and has no clause
+freeing the information in it.
+
+The pack's own terms are in `PACK-LICENSE.md` (CC BY-SA 4.0) and its credits in `ATTRIBUTION.md`.
 
 No FBNeo data is used in the shipped pack: FBNeo's license forbids commercial use, and this project does not want
 that term in anything it ships. FBNeo's own dat can still be loaded by a user on their own machine.
 
 This repository and the engine's releases contain **no dat and no pack**. A front end that embeds a pack does so under
-its own responsibility, credits these sources, and credits the MAME lists, and keeps the license of the 2010 / 2003-Plus lists with it. **Whether redistributing the
+its own responsibility, credits these sources, and credits the MAME lists, and keeps `PACK-LICENSE.md` and `ATTRIBUTION.md` with it. **Whether redistributing the
 pack is covered by those terms has not been checked by anyone qualified**; do not ship it in a commercial product before it has been, and do not ship a pack built from other sources.
 
 Not bundled, by design:

@@ -107,6 +107,7 @@ distributions.
 - `LICENSE` - full text of AGPL-3.0-or-later
 - `LICENSE-COMMERCIAL.md` - commercial terms and how to obtain one
 - `NOTICE.md` - third-party components, and what is never included
+- `PACK-LICENSE.md`, `ATTRIBUTION.md` - terms and credits of the answer pack (a release attachment, not in git)
 
 A paid edition, if released, is a separate proprietary program: it is not in this repository, it runs the free command
 line tool as a separate process, and it does not link against this code.

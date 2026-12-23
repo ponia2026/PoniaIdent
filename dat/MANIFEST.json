@@ -25,30 +25,28 @@
     {
       "id": "arcade",
       "file": "poniaident-arcade.pidb",
-      "bytes": 17580182,
-      "sha256": "97065a7502e342e20f12b5154b4e3306c1069c3002682654a2619dabc810e735",
+      "bytes": 15045989,
+      "sha256": "3d5f70eb476aa567c9862a224ae89024d18ec297082a01eed558b51f03c8b125",
       "built_with": "poniaident 1.0.0-rc1",
       "sources": [
         {
           "file": "mame2003-plus.xml",
           "bytes": 25182844,
           "sha256": "22900418ac20db24e47752882093031348c650338af57fcdc0fccd04339b327c",
-          "sets": 6027
-        },
-        {
-          "file": "mame2010.xml",
-          "bytes": 43352284,
-          "sha256": "20eb4b0a9404cc2b0df6489d0370e215ec5f3d255c1321f7037df899dfdeec36",
-          "sets": 8833
+          "sets": 6027,
+          "origin": "libretro-database metadat/mame + mame2003-plus core list",
+          "license": "CC BY-SA 4.0 (file); MAME 0.78 information is free for any use"
         },
         {
           "file": "mame.xml",
           "bytes": 326688140,
           "sha256": "340f4e9362ec1b5f208de43a6330dd3551dfa63b3d67bf198e540380b03fbeeb",
-          "sets": 50368
+          "sets": 50368,
+          "origin": "mame -listxml, MAME 0.289",
+          "license": "GPL-2.0-or-later (program output; see PACK-LICENSE.md)"
         }
       ],
-      "sets": 65228
+      "sets": 56395
     }
   ]
 }

@@ -3,9 +3,10 @@
 ## Unreleased
 
 - Licence is now AGPL-3.0-or-later OR the commercial license.
-- The shipped arcade pack no longer contains FBNeo data: it is built from MAME 0.289's own list plus the MAME 2010
-  and MAME 2003-Plus lists (65,228 sets, 17.6 MB). Against the 291 Pegasus games and 116 EmuELEC archives we measured,
-  recognition is 94.2% and 95.7% (96.6% and 84.5% with FBNeo data). FBNeo's dat can still be loaded by a user.
+- The shipped arcade pack no longer contains FBNeo data: it is built from MAME 0.289's own list plus the MAME 2003-Plus
+  list (56,395 sets, 15.0 MB; the MAME 2010 list is left out because its license forbids commercial use). Against the
+  291 Pegasus games and 116 EmuELEC archives we measured, recognition is 93.8% and 93.1% (96.6% and 84.5% with FBNeo
+  data). FBNeo's dat can still be loaded by a user.
 - Library entry points `survey_collection` and `plan_collection` (`poniaident/collection.h`), the same ones behind the
   `survey <root>` and `plan <pegasus-root>` commands.
 - `survey <root>` and the `layout` API: tells a Pegasus collection (`metadata.pegasus.txt`, the core is declared per

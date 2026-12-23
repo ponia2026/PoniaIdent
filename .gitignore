@@ -16,9 +16,8 @@ dist/
 Thumbs.db
 .DS_Store
 
-# Third-party datasets: huge, regenerable via the dat fetch script described in the README
-# Keep them physically present for development, but out of version control.
-# MANIFEST.json stays tracked on purpose: it pins the FBNeo commit / MAME build
-# that the local datasets were generated from.
+# Source lists and the built answer pack: large and regenerable, so they stay out of version control.
+# The pack is published as a release attachment with PACK-LICENSE.md and ATTRIBUTION.md, not committed.
+# MANIFEST.json stays tracked on purpose: it pins the inputs, sizes and hashes of what was built.
 dat/*
 !dat/MANIFEST.json
