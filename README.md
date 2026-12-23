@@ -21,9 +21,16 @@ author's machine and are deliberately not tracked in this repository.
 
 ```
 cmake -S prototype -B prototype/build && cmake --build prototype/build
-prototype/build/poniaident scan <folder> --dat <dat.xml> [--dat <another.xml> ...] [-r] [--json | --ndjson] [--all] [--system mame|fbneo]
-prototype/build/poniaident identify <archive.zip> --dat <dat.xml> [--json]
+prototype/build/poniaident pack <out.pidb> --dat <dat.xml> [--dat <another.xml> ...]
+prototype/build/poniaident scan <folder> [--pack <file.pidb> | --dat <dat.xml> ...] [-r] [--json | --ndjson] [--all] [--system mame|fbneo]
+prototype/build/poniaident identify <archive.zip> [--pack <file.pidb> | --dat <dat.xml> ...] [--json]
 ```
+
+What the engine matches against is either an **answer pack** (`--pack`) or the dats themselves (`--dat`). A pack is the
+compact, offline form of one or more dats: every set with its parent, rating, title and rom list (name, size, crc32),
+and nothing else. `poniaident pack` builds one from dats once; after that no dat, no parsing and no network is needed,
+and a pack of the three common arcade dats loads in a quarter of a second with about 80 MB, where the dats themselves
+take twice that. Without `--pack` and `--dat`, the `poniaident.pidb` next to the program is used.
 
 Every `--dat` is a MAME-listxml or Logiqx style xml. Give it every dat that might describe your collection: a set that
 two dats both describe is judged against each, and the answer says which dat (and so which core) explains it. The dat's

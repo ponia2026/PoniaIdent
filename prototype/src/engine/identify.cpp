@@ -16,6 +16,7 @@
 #include "dat_index.h"
 #include "dat_reader.h"
 #include "poniaident/messages.h"
+#include "poniaident/pack.h"
 #include "zip_reader.h"
 
 namespace poniaident {
@@ -237,6 +238,26 @@ bool Identifier::load_dat(const std::string& path, std::string& err) {
     return true;
 }
 
+bool Identifier::load_pack(const std::string& path, std::string& err) {
+    std::vector<PackSource> sources;
+    if (!read_pack(path, sources, err)) return false;
+
+    for (PackSource& source : sources) {
+        Impl::Loaded loaded;
+        loaded.index.reset(new DatIndex());
+        loaded.index->build(source.sets);
+        loaded.core = source.core;
+        // The sets were copied into the index; release the pack's own copy right away.
+        source.sets.clear();
+        source.sets.shrink_to_fit();
+
+        impl_->total_sets += loaded.index->set_count();
+        impl_->index_drivers(*loaded.index, loaded.core);
+        impl_->dats.push_back(std::move(loaded));
+    }
+    return true;
+}
+
 std::size_t Identifier::set_count() const { return impl_->total_sets; }
 
 std::vector<std::string> Identifier::dats() const {
@@ -322,6 +343,7 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
             candidate.bios = set->is_bios;
             candidate.expected = set->roms.size();
             candidate.name_match = set->name == stem;
+            candidate.title = set->title;
             candidate.driver_status = set->driver_status;
             candidate.baddump = set->baddump;
             candidate.nodump = set->nodump;
@@ -618,6 +640,7 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                 candidate.dat = dat_core;
                 candidate.split_package = true;
                 candidate.name_match = set->name == stem;
+                candidate.title = set->title;
                 candidate.driver_status = set->driver_status;
                 candidate.baddump = set->baddump;
                 candidate.nodump = set->nodump;
@@ -726,6 +749,7 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
             best.dat = impl_->dats[dat_rank].core;
             best.revised = true;
             best.name_match = true;
+            best.title = set->title;
             best.driver_status = set->driver_status;
             best.baddump = set->baddump;
             best.nodump = set->nodump;

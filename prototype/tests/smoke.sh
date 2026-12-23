@@ -683,13 +683,34 @@ for candidate in mrgx["candidates"]:
 print("listxml and merged pack checks passed")
 PY
 
+echo "--- answer pack ---"
+"$BIN" pack "$WORK/answers.pidb" "${DATS[@]}" > "$WORK/pack.out"
+grep -q "sets from 2 dat" "$WORK/pack.out" || fail "pack summary missing"
+"$BIN" scan "$WORK/roms" "${DATS[@]}" --all --json > "$WORK/via_dat.json" 2>/dev/null
+"$BIN" scan "$WORK/roms" --pack "$WORK/answers.pidb" --all --json > "$WORK/via_pack.json" 2>/dev/null
+cmp -s "$WORK/via_dat.json" "$WORK/via_pack.json" || fail "a pack must answer exactly like the dats it was built from"
+
+# A pack that is damaged or not a pack is refused, never half read.
+head -c 40 "$WORK/answers.pidb" > "$WORK/cut.pidb"
+if "$BIN" scan "$WORK/roms" --pack "$WORK/cut.pidb" > /dev/null 2>&1; then fail "a truncated pack was accepted"; fi
+printf 'not a pack at all, just text' > "$WORK/text.pidb"
+if "$BIN" scan "$WORK/roms" --pack "$WORK/text.pidb" > /dev/null 2>&1; then fail "a non-pack file was accepted"; fi
+
+# Without --dat or --pack the pack next to the program is used.
+mkdir -p "$WORK/bin"
+cp "$BIN" "$WORK/bin/poniaident"
+cp "$WORK/answers.pidb" "$WORK/bin/poniaident.pidb"
+"$WORK/bin/poniaident" scan "$WORK/roms" --all --json > "$WORK/via_default.json" 2>/dev/null
+cmp -s "$WORK/via_dat.json" "$WORK/via_default.json" || fail "the default pack next to the program was not used"
+echo "answer pack checks passed"
+
 echo "--- recursive scan and line output ---"
 mkdir -p "$WORK/tree/a" "$WORK/tree/b/c"
 cp "$WORK/roms/alpha.zip" "$WORK/tree/a/"
 cp "$WORK/roms/beta.zip" "$WORK/tree/b/c/"
-"$BIN" scan "$WORK/tree" "${DATS[@]}" --json > "$WORK/flat.json" 2>/dev/null
-"$BIN" scan "$WORK/tree" -r "${DATS[@]}" --json > "$WORK/deep.json" 2>/dev/null
-"$BIN" scan "$WORK/tree" -r "${DATS[@]}" --ndjson > "$WORK/lines.ndjson" 2>/dev/null
+"$BIN" scan "$WORK/tree" --pack "$WORK/answers.pidb" --json > "$WORK/flat.json" 2>/dev/null
+"$BIN" scan "$WORK/tree" -r --pack "$WORK/answers.pidb" --json > "$WORK/deep.json" 2>/dev/null
+"$BIN" scan "$WORK/tree" -r --pack "$WORK/answers.pidb" --ndjson > "$WORK/lines.ndjson" 2>/dev/null
 python3 - "$WORK/flat.json" "$WORK/deep.json" "$WORK/lines.ndjson" <<'PY'
 import json
 import sys

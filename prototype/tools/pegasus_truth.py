@@ -52,7 +52,7 @@ def scan(binary, folder, dats):
     # Sources keep the order they were given: the first one wins a tie.
     command = [binary, "scan", folder]
     for dat in dats:
-        command += ["--dat", dat]
+        command += ["--pack" if dat.endswith(".pidb") else "--dat", dat]
     command += ["--all", "--json"]
     with open(path, "w", encoding="utf-8") as out:
         subprocess.run(command, stdout=out, check=True)

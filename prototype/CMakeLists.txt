@@ -17,6 +17,7 @@ add_library(poniaident STATIC
   src/engine/core_choice.cpp
   src/engine/core_rules.cpp
   src/engine/identify.cpp
+  src/engine/pack.cpp
   src/engine/messages.cpp
 )
 target_include_directories(poniaident

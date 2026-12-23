@@ -17,8 +17,12 @@ First release candidate.
 - Reads MAME's own `-listxml` output (about 50,000 machines) in under two seconds with no more than about 400 MB.
 - Ships no dat, ROM or emulator core; see `NOTICE.md` and the "Getting the dats" section of the README.
 
+- Answer packs (`poniaident pack`, `--pack`): the dats compiled once into a compact file, so matching needs no dat, no
+  parsing and no network. The three common arcade dats become a 9.6 MB pack (about 2.7 MB compressed) that loads in
+  0.25 s with about 80 MB; the results are byte for byte what the dats give.
 - `scan -r` for a folder tree and `--ndjson` for line by line output with progress.
-- Every sentence is a message code plus arguments (with an English fallback), so front ends can translate.
+- Every sentence is a message code plus arguments (with an English fallback), so front ends can translate; the dat's
+  title for each set is reported.
 
 Known limits: only zip archives (no 7z yet); identification is only as good as the dat you give it, and a dat has to
 fit the ROM version; "complete" means the files match the dat, not that a core was run on them.

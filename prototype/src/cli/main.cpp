@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "poniaident/identify.h"
+#include "poniaident/pack.h"
 
 namespace {
 
@@ -16,12 +17,15 @@ void print_usage() {
         "poniaident %s - ROM set identification\n"
         "\n"
         "usage:\n"
-        "  poniaident scan <folder> --dat <file> [--json | --ndjson] [-r] [--all]\n"
-        "  poniaident identify <archive.zip> --dat <file> [--json]\n"
+        "  poniaident scan <folder> [--pack <file> | --dat <file>] [--json] [--all]\n"
+        "  poniaident identify <archive.zip> [--pack <file> | --dat <file>] [--json]\n"
+        "  poniaident pack <out.pidb> --dat <file> [--dat <file> ...]\n"
         "\n"
         "options:\n"
-        "  --dat <file>  MAME or FBNeo style xml dat to match against (required,\n"
-        "                may be repeated: earlier dats win ties)\n"
+        "  --pack <file> answer pack to match against; without --pack and --dat the\n"
+        "                poniaident.pidb next to the program is used\n"
+        "  --dat <file>  MAME or FBNeo style xml dat to match against (may be repeated:\n"
+        "                earlier sources win ties). `pack` turns dats into a pack.\n"
         "  --json        machine readable output for other programs\n"
         "  --ndjson      one JSON object per line, written folder by folder as the scan\n"
         "                goes (header, archive, folder, skipped, summary lines)\n"
@@ -100,7 +104,7 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         "\"relation_only\":%s,\"dat\":\"%s\",\"alias\":%s,\"alias_exact\":%s,"
         "\"wrong_system\":%s,\"revised\":%s,\"changed\":%zu,"
         "\"driver_status\":\"%s\",\"baddump\":%zu,\"nodump\":%zu,\"merged\":%s,\"extras\":%zu,"
-        "\"reason\":%s}",
+        "\"title\":\"%s\",\"reason\":%s}",
         json_escape(candidate.set).c_str(), json_escape(candidate.system).c_str(),
         json_escape(candidate.core).c_str(), json_escape(candidate.core_reason).c_str(),
         poniaident::to_string(candidate.confidence), candidate.score, candidate.completeness,
@@ -116,7 +120,7 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         candidate.wrong_system ? "true" : "false", candidate.revised ? "true" : "false",
         candidate.changed, json_escape(candidate.driver_status).c_str(), candidate.baddump,
         candidate.nodump, candidate.merged ? "true" : "false", candidate.extras,
-        json_message(candidate.reason).c_str());
+        json_escape(candidate.title).c_str(), json_message(candidate.reason).c_str());
 }
 
 std::string json_core_choice(const poniaident::CoreChoice& choice) {
@@ -203,6 +207,25 @@ void print_ndjson_folder(const std::string& folder,
     std::printf("{\"type\":\"folder\",\"path\":\"%s\",\"archives\":%zu}\n",
                 json_escape(folder).c_str(), results.size());
     std::fflush(stdout);
+}
+
+bool file_exists(const std::string& path) {
+    std::FILE* file = std::fopen(path.c_str(), "rb");
+    if (!file) return false;
+    std::fclose(file);
+    return true;
+}
+
+// The answer pack that is installed together with the program: next to the executable, or in
+// the current folder. Empty when there is none.
+std::string find_default_pack(const char* argv0) {
+    const std::string program = argv0 ? argv0 : "";
+    const std::size_t slash = program.find_last_of("/\\");
+    const std::string folder = slash == std::string::npos ? std::string() : program.substr(0, slash + 1);
+    for (const std::string& candidate : {folder + "poniaident.pidb", std::string("poniaident.pidb")}) {
+        if (file_exists(candidate)) return candidate;
+    }
+    return std::string();
 }
 
 std::string short_name(const std::string& path) {
@@ -326,7 +349,7 @@ int main(int argc, char** argv) {
         std::printf("poniaident %s\n", kVersion);
         return 0;
     }
-    if (command != "scan" && command != "identify") {
+    if (command != "scan" && command != "identify" && command != "pack") {
         std::fprintf(stderr, "unknown command: %s\n\n", command.c_str());
         print_usage();
         return 2;
@@ -335,6 +358,7 @@ int main(int argc, char** argv) {
     std::string target;
     std::string system;
     std::vector<std::string> dat_paths;
+    std::vector<std::string> pack_paths;
     bool json = false;
     bool ndjson = false;
     bool recursive = false;
@@ -349,6 +373,12 @@ int main(int argc, char** argv) {
                 return 2;
             }
             dat_paths.push_back(argv[++i]);
+        } else if (arg == "--pack") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "--pack needs a file\n");
+                return 2;
+            }
+            pack_paths.push_back(argv[++i]);
         } else if (arg == "--target") {
             if (i + 1 >= argc) {
                 std::fprintf(stderr, "--target needs a name\n");
@@ -387,16 +417,52 @@ int main(int argc, char** argv) {
         }
     }
 
-    if (target.empty() || dat_paths.empty()) {
-        std::fprintf(stderr, "both a target and --dat are required\n\n");
+    if (command == "pack") {
+        if (target.empty() || dat_paths.empty()) {
+            std::fprintf(stderr, "pack needs an output file and at least one --dat\n\n");
+            print_usage();
+            return 2;
+        }
+        std::string pack_err;
+        std::size_t written = 0;
+        if (!poniaident::build_pack(dat_paths, target, written, pack_err)) {
+            std::fprintf(stderr, "cannot build pack: %s\n", pack_err.c_str());
+            return 1;
+        }
+        std::printf("wrote %s: %zu sets from %zu dat file(s)\n", target.c_str(), written,
+                    dat_paths.size());
+        return 0;
+    }
+
+    if (target.empty()) {
+        std::fprintf(stderr, "a target is required\n\n");
         print_usage();
         return 2;
+    }
+
+    // Without an explicit dat or pack, use the answer pack that ships next to the program.
+    if (dat_paths.empty() && pack_paths.empty()) {
+        const std::string found = find_default_pack(argv[0]);
+        if (found.empty()) {
+            std::fprintf(stderr,
+                         "no answer pack found next to the program (poniaident.pidb); give "
+                         "--pack <file> or --dat <file>\n\n");
+            print_usage();
+            return 2;
+        }
+        pack_paths.push_back(found);
     }
 
     poniaident::Identifier identifier;
     identifier.set_target(build_target);
     if (!system.empty()) identifier.set_system(system);
     std::string err;
+    for (const std::string& pack_path : pack_paths) {
+        if (!identifier.load_pack(pack_path, err)) {
+            std::fprintf(stderr, "cannot load pack %s: %s\n", pack_path.c_str(), err.c_str());
+            return 1;
+        }
+    }
     for (const std::string& dat_path : dat_paths) {
         if (!identifier.load_dat(dat_path, err)) {
             std::fprintf(stderr, "cannot load dat %s: %s\n", dat_path.c_str(), err.c_str());

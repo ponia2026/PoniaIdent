@@ -199,7 +199,6 @@ bool read_dat(const std::string& path, std::vector<SetDef>& out, std::string& er
             rom.name = value;
             if (find_attr(tag, "size", value)) parse_decimal(value, rom.size);
             if (find_attr(tag, "crc", value)) rom.has_crc = parse_crc(value, rom.crc);
-            if (find_attr(tag, "sha1", value)) rom.sha1 = value;
             bool nodump = false;
             if (find_attr(tag, "status", value)) {
                 if (value == "nodump") {
@@ -210,6 +209,14 @@ bool read_dat(const std::string& path, std::vector<SetDef>& out, std::string& er
                 }
             }
             if (!nodump && rom.has_crc && rom.size > 0) current.roms.push_back(std::move(rom));
+        } else if (!in_software_list && have_set && name == "description" && !closing) {
+            // <description>Title</description>: the only element whose text matters here.
+            const std::size_t end = text.find("</description>", close + 1);
+            if (end != std::string::npos && end - close < 512 && current.title.empty()) {
+                std::string value = text.substr(close + 1, end - close - 1);
+                unescape(value);
+                current.title = value;
+            }
         } else if (!in_software_list && have_set && name == "driver" && !closing) {
             std::string value;
             if (find_attr(tag, "status", value)) current.driver_status = value;

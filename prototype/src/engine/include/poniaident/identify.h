@@ -35,6 +35,11 @@ public:
     // driver field still gets an answer, because another loaded dat can supply the driver.
     bool load_dat(const std::string& path, std::string& err);
 
+    // Loads an answer pack (see pack.h): the same sets a dat describes, already compact, so no
+    // dat file and no parsing is needed. Every source in the pack is kept as its own match
+    // source, in file order. Returns false and fills err when the pack is unreadable.
+    bool load_pack(const std::string& path, std::string& err);
+
     // Number of sets described by all loaded dats together.
     std::size_t set_count() const;
 

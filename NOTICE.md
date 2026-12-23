@@ -10,6 +10,10 @@ Planned and acceptable:
 - A zip reader (minizip-ng or libarchive, BSD style) - archive access only.
 - An optional 7z reader, added after the first release.
 
+An answer pack (`poniaident pack`) is built from dats on the user's own machine and holds only facts read from them:
+set names, titles, file names, sizes and crc32 values. This repository contains no prebuilt pack; whether and how one is
+distributed is decided separately, and has to respect the terms of the dats it came from.
+
 Not bundled, by design:
 
 - **Romset metadata (MAME / FBNeo dat or xml) is never shipped with this software.** The user imports a dat file, or the

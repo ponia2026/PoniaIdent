@@ -26,7 +26,6 @@ struct RomDef {
     std::uint64_t size = 0;
     std::uint32_t crc = 0;
     bool has_crc = false;
-    std::string sha1;
 };
 
 // One game or machine as described by a dat file.
@@ -35,6 +34,7 @@ struct SetDef {
     std::string parent;      // cloneof: the game this set is a clone of
     std::string romof;       // romof: the bios or parent whose roms this set borrows
     std::string sourcefile;  // MAME driver file, empty for dat files that do not carry it
+    std::string title;       // the dat's description of the game, usually the English title
     bool is_bios = false;    // a shared bios or device rom, not a playable game
     // What the dat's authors say about how well the set plays: "good", "imperfect",
     // "preliminary", or empty when the dat does not say.
@@ -60,6 +60,7 @@ struct ZipArchive {
 
 struct Candidate {
     std::string set;
+    std::string title;  // the dat's own title for the set, empty when the dat has none
     std::string system;
     std::string core;
     std::string core_reason;  // English text of `reason`
