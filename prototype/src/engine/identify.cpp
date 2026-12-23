@@ -322,6 +322,9 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
             candidate.bios = set->is_bios;
             candidate.expected = set->roms.size();
             candidate.name_match = set->name == stem;
+            candidate.driver_status = set->driver_status;
+            candidate.baddump = set->baddump;
+            candidate.nodump = set->nodump;
 
             // Split romsets keep the parent's and the bios' files in their own zips. A rom that
             // is missing here but shipped by an ancestor set in the same folder is not missing.
@@ -559,6 +562,9 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                 candidate.dat = dat_core;
                 candidate.split_package = true;
                 candidate.name_match = set->name == stem;
+                candidate.driver_status = set->driver_status;
+                candidate.baddump = set->baddump;
+                candidate.nodump = set->nodump;
                 candidate.matched = hit.matched;
                 candidate.identifying = hit.matched;
                 candidate.expected = own;
@@ -664,6 +670,9 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
             best.dat = impl_->dats[dat_rank].core;
             best.revised = true;
             best.name_match = true;
+            best.driver_status = set->driver_status;
+            best.baddump = set->baddump;
+            best.nodump = set->nodump;
             best.matched = same;
             best.identifying = named;
             best.expected = set->roms.size();
@@ -830,6 +839,11 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
             " 的 romset，可先試";
         out.core_choice.note = "試了跑不起來，就是真的不認得，不是版本問題";
     }
+
+    // A "different game that shares files" answer carries no core on purpose; keep it that way.
+    const bool held_back = !out.candidates.empty() && out.candidates.front().alias &&
+                           !out.candidates.front().alias_exact;
+    if (!held_back) append_fallbacks(out.core_choice, impl_->target);
     return true;
 }
 
@@ -902,6 +916,7 @@ bool Identifier::scan_folder(const std::string& folder, std::vector<Identificati
                 "沒有任何 dat 認得這包；同資料夾 " + std::to_string(dominant_count) + "/" +
                 std::to_string(total) + " 個可跑的是 " + dominant + " 的 romset，可先試";
             identification.core_choice.note = "試了跑不起來，就是真的不認得，不是版本問題";
+            append_fallbacks(identification.core_choice, impl_->target);
         }
     }
     return true;

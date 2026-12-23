@@ -81,7 +81,8 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         "\"expected\":%zu,\"inherited\":%zu,\"inherited_from\":%s,"
         "\"missing\":%s,\"needs\":%s,\"split_package\":%s,\"needs_parent\":\"%s\","
         "\"relation_only\":%s,\"dat\":\"%s\",\"alias\":%s,\"alias_exact\":%s,"
-        "\"wrong_system\":%s,\"revised\":%s,\"changed\":%zu}",
+        "\"wrong_system\":%s,\"revised\":%s,\"changed\":%zu,"
+        "\"driver_status\":\"%s\",\"baddump\":%zu,\"nodump\":%zu}",
         json_escape(candidate.set).c_str(), json_escape(candidate.system).c_str(),
         json_escape(candidate.core).c_str(), json_escape(candidate.core_reason).c_str(),
         poniaident::to_string(candidate.confidence), candidate.score, candidate.completeness,
@@ -95,7 +96,8 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         candidate.relation_only ? "true" : "false", json_escape(candidate.dat).c_str(),
         candidate.alias ? "true" : "false", candidate.alias_exact ? "true" : "false",
         candidate.wrong_system ? "true" : "false", candidate.revised ? "true" : "false",
-        candidate.changed);
+        candidate.changed, json_escape(candidate.driver_status).c_str(), candidate.baddump,
+        candidate.nodump);
 }
 
 std::string json_core_choice(const poniaident::CoreChoice& choice) {
@@ -121,6 +123,10 @@ std::string json_core_choice(const poniaident::CoreChoice& choice) {
         out += std::to_string(option.completeness);
         out += ",\"verified\":";
         out += option.verified ? "true" : "false";
+        out += ",\"driver_status\":\"";
+        out += json_escape(option.driver_status);
+        out += "\",\"guess\":";
+        out += option.guess ? "true" : "false";
         out += ",\"available\":";
         out += option.available ? "true" : "false";
         out += ",\"first_download\":";

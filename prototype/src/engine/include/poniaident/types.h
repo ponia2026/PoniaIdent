@@ -29,6 +29,11 @@ struct SetDef {
     std::string romof;       // romof: the bios or parent whose roms this set borrows
     std::string sourcefile;  // MAME driver file, empty for dat files that do not carry it
     bool is_bios = false;    // a shared bios or device rom, not a playable game
+    // What the dat's authors say about how well the set plays: "good", "imperfect",
+    // "preliminary", or empty when the dat does not say.
+    std::string driver_status;
+    std::size_t baddump = 0;  // roms the dat flags as a known-bad dump
+    std::size_t nodump = 0;   // roms the dat lists but nobody has a dump of
     std::vector<RomDef> roms;
 };
 
@@ -81,6 +86,12 @@ struct Candidate {
     // is verified byte for byte; `changed` files differ from the dat, `absent` files are not
     // in the archive at all.
     bool revised = false;
+
+    // Taken from the dat, not measured here: how the dat's authors rate this set, and how many of
+    // its roms are flagged as bad or missing dumps.
+    std::string driver_status;
+    std::size_t baddump = 0;
+    std::size_t nodump = 0;
     std::size_t changed = 0;
     std::size_t absent = 0;
     std::string dat;  // the dat this candidate came from (its core name)
@@ -120,6 +131,9 @@ struct CoreOption {
     bool needs_parent = false;    // a split package: the parent zip is still missing
     bool renamed = false;         // the same content under a file name no dat uses
     bool wrong_system = false;    // the set belongs to another dat family than the folder's
+    std::string driver_status;    // the dat's own rating of the set on this core
+    bool flawed_dump = false;     // the dat flags a bad or missing dump in this set
+    bool guess = false;           // no dat vouches for this core; a blind fallback to try last
 };
 
 // The answer to "which .so do I run", and what it rests on.

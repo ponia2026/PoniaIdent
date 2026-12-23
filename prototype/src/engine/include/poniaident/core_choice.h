@@ -41,6 +41,13 @@ bool core_needs_first_download(const std::string& core);
 // 3. Among equals, the core the front end uses by default for that hardware wins.
 // 4. A result nobody validated is never given a core here; scan_folder fills in a
 //    collection level fallback instead.
+// Pads the ordered core list with blind fallbacks so a front end can try them in turn when the
+// first choice fails to load. Order is: cores a dat vouched for (already in options), the
+// collection's own core (the inferred answer, if any), then the arcade cores that can run
+// romsets in general. The list stops at max_options; guesses are marked CoreOption::guess so
+// nobody reads them as verified. Does nothing for an archive with no core context at all.
+void append_fallbacks(CoreChoice& choice, Target target, std::size_t max_options = 3);
+
 CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target);
 
 }  // namespace poniaident

@@ -194,8 +194,18 @@ bool read_dat(const std::string& path, std::vector<SetDef>& out, std::string& er
             if (find_attr(tag, "crc", value)) rom.has_crc = parse_crc(value, rom.crc);
             if (find_attr(tag, "sha1", value)) rom.sha1 = value;
             bool nodump = false;
-            if (find_attr(tag, "status", value) && value == "nodump") nodump = true;
+            if (find_attr(tag, "status", value)) {
+                if (value == "nodump") {
+                    nodump = true;
+                    ++current.nodump;
+                } else if (value == "baddump") {
+                    ++current.baddump;
+                }
+            }
             if (!nodump && rom.has_crc && rom.size > 0) current.roms.push_back(std::move(rom));
+        } else if (!in_software_list && have_set && name == "driver" && !closing) {
+            std::string value;
+            if (find_attr(tag, "status", value)) current.driver_status = value;
         }
 
         i = close + 1;

@@ -260,11 +260,12 @@ assert cores_seen[0] == "fbneo", alpha   # the app's default for cps1 hardware c
 assert alpha["verified"] is True, alpha
 
 theta = by_name["theta.zip"]["core_choice"]
-assert [option["core"] for option in theta["options"]] == ["fbneo"], theta
+assert [o["core"] for o in theta["options"] if not o["guess"]] == ["fbneo"], theta
+assert len(theta["options"]) == 3 and theta["options"][0]["guess"] is False, theta   # padded with blind fallbacks
 assert theta["verified"] is True, theta
 
 iota = by_name["iota.zip"]["core_choice"]
-assert sorted(option["core"] for option in iota["options"]) == ["fbneo", "mame2010"], iota
+assert sorted(o["core"] for o in iota["options"] if not o["guess"]) == ["fbneo", "mame2010"], iota
 assert iota["core"] == "fbneo", iota
 assert iota["verified"] is True, iota
 
@@ -461,7 +462,7 @@ assert row["candidates"][0]["completeness"] > 0.999, row["candidates"][0]
 print("--system follows the folder, not the load order")
 PY
 
-echo "--- revision ---"
+echo "--- revision, dat ratings, fallbacks ---"
 python3 - "$WORK/rev" <<'PY'
 import os
 import sys
@@ -475,14 +476,15 @@ os.makedirs(roms, exist_ok=True)
 def content(tag, index):
     return ("%s-%d" % (tag, index)).encode()
 
-def rom_xml(name, data):
-    return '    <rom name="%s" size="%d" crc="%08x"/>' % (
-        name, len(data), zlib.crc32(data) & 0xFFFFFFFF)
+def rom_xml(name, data, status=""):
+    extra = ' status="%s"' % status if status else ""
+    return '    <rom name="%s" size="%d" crc="%08x"%s/>' % (
+        name, len(data), zlib.crc32(data) & 0xFFFFFFFF, extra)
 
-def game(name, files):
-    lines = ['  <game name="%s">' % name]
+def game(name, files, driver, flagged=None):
+    lines = ['  <game name="%s">' % name, '    <driver status="%s"/>' % driver]
     for rom, data in files.items():
-        lines.append(rom_xml(rom, data))
+        lines.append(rom_xml(rom, data, "baddump" if rom == flagged else ""))
     lines.append("  </game>")
     return lines
 
@@ -495,14 +497,25 @@ def ten(tag):
     return {"r%d.bin" % i: content(tag, i) for i in range(10)}
 
 hero = ten("hero")
+slow = ten("slow")
+flaw = ten("flaw")
 cheap = ten("cheap")
 
-dat = ['<?xml version="1.0"?>', "<datafile>"]
-dat += game("hero", hero)
-dat += game("cheap", cheap)
-dat += ["</datafile>", ""]
+fbneo = ['<?xml version="1.0"?>', "<datafile>"]
+fbneo += game("hero", hero, "good")
+fbneo += game("slow", slow, "good")
+fbneo += game("flaw", flaw, "good", flagged="r3.bin")
+fbneo += game("cheap", cheap, "good")
+fbneo += ["</datafile>", ""]
+
+mame = ['<?xml version="1.0"?>', "<datafile>"]
+mame += game("slow", slow, "preliminary")
+mame += ["</datafile>", ""]
+
 with open(os.path.join(work, "fbneo.dat"), "w", encoding="utf-8") as handle:
-    handle.write("\n".join(dat))
+    handle.write("\n".join(fbneo))
+with open(os.path.join(work, "mame2010.xml"), "w", encoding="utf-8") as handle:
+    handle.write("\n".join(mame))
 
 # hero.zip: every file name of the set is there, but six of the ten have other content.
 patched = dict(hero)
@@ -515,9 +528,12 @@ write_zip("patchedcopy", patched)
 
 # cheap.zip: carries the set's name but only three of its ten files, all with other content.
 write_zip("cheap", {"r0.bin": b"x0", "r1.bin": b"x1", "r2.bin": b"x2"})
+
+write_zip("slow", slow)
+write_zip("flaw", flaw)
 PY
 
-"$BIN" scan "$WORK/rev/roms" --dat "$WORK/rev/fbneo.dat" --all --json > "$WORK/rev.json" 2>/dev/null
+"$BIN" scan "$WORK/rev/roms" --dat "$WORK/rev/mame2010.xml" --dat "$WORK/rev/fbneo.dat" --all --json > "$WORK/rev.json" 2>/dev/null
 python3 - "$WORK/rev.json" <<'PY'
 import json
 import sys
@@ -543,7 +559,31 @@ assert not any(c["revised"] for c in copy["candidates"]), copy["candidates"]
 # A zip that merely carries the name of a set but few of its files is not a revision.
 cheap = by_name["cheap.zip"]
 assert not any(c["revised"] for c in cheap["candidates"]), cheap["candidates"]
-print("revision checks passed")
+
+# The dat's own rating decides between two cores that both take the romset.
+slow = by_name["slow.zip"]
+assert slow["core_choice"]["core"] == "fbneo", slow["core_choice"]   # mame2010 loads first but rates it preliminary
+ratings = {o["core"]: o["driver_status"] for o in slow["core_choice"]["options"] if not o["guess"]}
+assert ratings == {"fbneo": "good", "mame2010": "preliminary"}, ratings
+assert slow["core_choice"]["options"][0]["core"] == "fbneo", slow["core_choice"]
+
+# A known-bad dump is reported, a clean set is not.
+flaw = by_name["flaw.zip"]
+assert flaw["candidates"][0]["baddump"] == 1, flaw["candidates"][0]
+assert "壞 dump" in flaw["core_choice"]["note"], flaw["core_choice"]
+assert by_name["slow.zip"]["candidates"][0]["baddump"] == 0
+
+# Every answer carries at most three cores, and only dat-backed ones come before guesses.
+for archive in report["archives"]:
+    options = archive["core_choice"]["options"]
+    assert len(options) <= 3, options
+    seen_guess = False
+    for option in options:
+        if option["guess"]:
+            seen_guess = True
+        else:
+            assert not seen_guess, options
+print("revision, dat ratings and fallbacks checks passed")
 PY
 
 echo "--- broken input ---"

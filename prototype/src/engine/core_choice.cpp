@@ -113,6 +113,38 @@ bool core_needs_first_download(const std::string& core) {
     return row && row->noncommercial;
 }
 
+void append_fallbacks(CoreChoice& choice, Target target, std::size_t max_options) {
+    // Without any core context the archive is not known to be an arcade romset at all.
+    if (choice.core.empty() && choice.options.empty()) return;
+
+    auto has = [&choice](const std::string& core) {
+        return std::any_of(choice.options.begin(), choice.options.end(),
+                           [&core](const CoreOption& o) { return o.core == core; });
+    };
+    auto add_guess = [&](const std::string& core) {
+        if (choice.options.size() >= max_options || core.empty() || has(core)) return;
+        if (!core_exists(core)) return;
+        CoreOption option;
+        option.core = core;
+        option.dat = core;
+        option.available = true;
+        option.first_download = core_needs_first_download(core);
+        option.guess = true;
+        choice.options.push_back(option);
+    };
+
+    // The collection level answer is itself a guess; list it as the first blind option.
+    add_guess(choice.core);
+
+    // Full MAME needs a 64-bit address space, so 32-bit targets never get it as a fallback.
+    const bool narrow = target == Target::LinuxArm32 || target == Target::AndroidV7a;
+    static const char* const kGeneral[] = {"fbneo", "mame2003_plus", "mame2010", "mamearcade"};
+    for (const char* core : kGeneral) {
+        if (narrow && std::string(core) == "mamearcade") continue;
+        add_guess(core);
+    }
+}
+
 CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) {
     CoreChoice choice;
 
@@ -140,6 +172,10 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
         option.matched = candidate.matched;
         option.expected = candidate.expected;
         option.certain = candidate.confidence == Confidence::certain;
+        option.driver_status = candidate.driver_status;
+        // Only a known-bad dump is worth a warning; a nodump entry is usually a protection chip
+        // or prom the core does not need, and raiden or shuuz run fine with them.
+        option.flawed_dump = candidate.baddump > 0;
         // Certain and complete both mean "this core will take the romset"; a set that is only
         // missing an optional bios revision is still a certain match.
         // A split package matches its own files, but it still needs the parent zip next to it,
@@ -166,9 +202,12 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
     const std::string preferred = default_core_for_system(system, target);
 
     // Verified first, then the front end's default core for this hardware, then score.
+    // A set its own dat calls "preliminary" is one that core cannot play properly, however
+    // complete the files are; it only wins when no other core has anything better.
     auto rank = [&preferred](const CoreOption& option) {
         int value = option.verified ? 4 : 0;
         if (!preferred.empty() && option.core == preferred) value += 2;
+        if (option.driver_status == "preliminary") value -= 7;
         return value;
     };
     std::size_t best = 0;
@@ -220,11 +259,23 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
                         std::to_string(winner.expected) + " 對上 " + winner.dat + " 的 dat";
     }
 
+    if (winner.driver_status == "preliminary") {
+        const std::string text = winner.core + " 的 dat 標示這款為 preliminary（模擬不完整）";
+        choice.note = choice.note.empty() ? text : choice.note + "；" + text;
+    } else if (winner.driver_status == "imperfect") {
+        const std::string text = winner.core + " 的 dat 標示這款為 imperfect（可玩但有缺陷）";
+        choice.note = choice.note.empty() ? text : choice.note + "；" + text;
+    }
+    if (winner.flawed_dump) {
+        const std::string text = "dat 標示這款有已知的壞 dump 檔";
+        choice.note = choice.note.empty() ? text : choice.note + "；" + text;
+    }
     if (winner.wrong_system) {
         choice.note = "這包不屬於這個資料夾的系統，屬於另一份 dat；放到對的系統資料夾才不會白跑";
     }
     if (winner.first_download) {
-        choice.note = "此核心為非商業授權，只能首次下載，不能隨包";
+        const std::string text = "此核心為非商業授權，只能首次下載，不能隨包";
+        choice.note = choice.note.empty() ? text : choice.note + "；" + text;
     }
     if (!preferred.empty() && preferred != winner.core) {
         if (choice.note.empty()) {
