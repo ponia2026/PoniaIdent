@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Ponia-Commercial
 // Copyright (c) 2026 Ponia
+#include <map>
+
 #include "poniaident/identify.h"
 
 #include <algorithm>
@@ -160,6 +162,10 @@ const char* to_string(Confidence value) {
 }
 
 struct Identifier::Impl {
+    Target target = Target::AndroidV7a;
+    std::string hint_core;
+    std::size_t hint_matched = 0;
+    std::size_t hint_total = 0;
     struct Loaded {
         std::unique_ptr<DatIndex> index;
         std::string core;
@@ -202,6 +208,15 @@ struct Identifier::Impl {
 };
 
 Identifier::Identifier() : impl_(new Impl()) {}
+
+void Identifier::set_target(Target target) { impl_->target = target; }
+
+void Identifier::set_collection_context(const std::string& core, std::size_t matched,
+                                        std::size_t total) {
+    impl_->hint_core = core;
+    impl_->hint_matched = matched;
+    impl_->hint_total = total;
+}
 
 Identifier::~Identifier() { delete impl_; }
 
@@ -409,13 +424,14 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
     // and an FBNeo dat differ in file names and splits). Keep the definition that matches this
     // archive best; the dat order only decides when two definitions match equally well.
     {
-        std::unordered_map<std::string, std::size_t> best_by_name;
+        std::unordered_map<std::string, std::size_t> best_by_key;  // set name + core
         std::vector<Candidate> kept;
         kept.reserve(candidates.size());
         for (Candidate& candidate : candidates) {
-            const auto it = best_by_name.find(candidate.set);
-            if (it == best_by_name.end()) {
-                best_by_name.emplace(candidate.set, kept.size());
+            const std::string key = candidate.set + '\x1f' + candidate.core;
+            const auto it = best_by_key.find(key);
+            if (it == best_by_key.end()) {
+                best_by_key.emplace(key, kept.size());
                 kept.push_back(std::move(candidate));
                 continue;
             }
@@ -425,7 +441,26 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                 current = std::move(candidate);
             }
         }
-        candidates = std::move(kept);
+
+        // Two dats can explain the same archive equally well while naming different cores (the
+        // same romset is shipped for both). That is a genuine either/or and the user should see
+        // it. A dat that only half explains the archive is not an alternative, it is just a
+        // different rom list, so it stays dropped.
+        std::unordered_map<std::string, double> best_for_set;
+        for (const Candidate& candidate : kept) {
+            const auto it = best_for_set.find(candidate.set);
+            if (it == best_for_set.end() || candidate.completeness > it->second) {
+                best_for_set[candidate.set] = candidate.completeness;
+            }
+        }
+        std::vector<Candidate> survivors;
+        survivors.reserve(kept.size());
+        for (Candidate& candidate : kept) {
+            if (candidate.completeness >= best_for_set[candidate.set] - 1e-9) {
+                survivors.push_back(std::move(candidate));
+            }
+        }
+        candidates = std::move(survivors);
     }
 
     // An archive whose own name is the set name, and which holds every file that set needs, is
@@ -451,6 +486,18 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
 
     if (!candidates.empty()) out.dat_core = candidates.front().core;
     out.candidates = std::move(candidates);
+    out.core_choice = choose_core(out.candidates, impl_->target);
+
+    // Nothing recognised it, but the collection it sits in says what to try first.
+    if (out.core_choice.core.empty() && !impl_->hint_core.empty() && out.entry_count > 0) {
+        out.core_choice.core = impl_->hint_core;
+        out.core_choice.inferred = true;
+        out.core_choice.reason =
+            "沒有任何 dat 認得這包；同資料夾 " + std::to_string(impl_->hint_matched) + "/" +
+            std::to_string(impl_->hint_total) + " 個可跑的是 " + impl_->hint_core +
+            " 的 romset，可先試";
+        out.core_choice.note = "試了跑不起來，就是真的不認得，不是版本問題";
+    }
     return true;
 }
 
@@ -486,6 +533,38 @@ bool Identifier::scan_folder(const std::string& folder, std::vector<Identificati
             continue;
         }
         out.push_back(std::move(identification));
+    }
+
+    // Archives that no dat recognises still have to be answerable: "try the core most of this
+    // folder runs on" is honest, it is drawn from the folder itself, and it is marked as a
+    // guess so nobody reads it as a verification.
+    std::map<std::string, std::size_t> verified_cores;
+    for (const Identification& identification : out) {
+        if (identification.core_choice.verified && !identification.core_choice.core.empty()) {
+            ++verified_cores[identification.core_choice.core];
+        }
+    }
+    if (!verified_cores.empty()) {
+        std::string dominant;
+        std::size_t dominant_count = 0;
+        std::size_t total = 0;
+        for (const auto& entry : verified_cores) {
+            total += entry.second;
+            if (entry.second > dominant_count) {
+                dominant = entry.first;
+                dominant_count = entry.second;
+            }
+        }
+        for (Identification& identification : out) {
+            if (!identification.core_choice.core.empty()) continue;
+            if (identification.entry_count == 0) continue;
+            identification.core_choice.core = dominant;
+            identification.core_choice.inferred = true;
+            identification.core_choice.reason =
+                "沒有任何 dat 認得這包；同資料夾 " + std::to_string(dominant_count) + "/" +
+                std::to_string(total) + " 個可跑的是 " + dominant + " 的 romset，可先試";
+            identification.core_choice.note = "試了跑不起來，就是真的不認得，不是版本問題";
+        }
     }
     return true;
 }

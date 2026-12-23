@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "poniaident/core_choice.h"
 #include "poniaident/types.h"
 
 namespace poniaident {
@@ -39,6 +40,15 @@ public:
 
     // Core names implied by the loaded dat files, in load order ("mame2010", "fbneo", ...).
     std::vector<std::string> dats() const;
+
+    // Build target the advice is for: the core a system runs on differs between them
+    // (32-bit ARM runs "mame" as mame2003_plus). Defaults to android-v7a.
+    void set_target(Target target);
+
+    // What most of the folder runs on, so a single archive that no dat knows can still be
+    // answered with "try the core the rest of this collection uses". The caller scans once
+    // and passes the result; the engine never guesses a core out of thin air.
+    void set_collection_context(const std::string& core, std::size_t matched, std::size_t total);
 
     // Identifies one archive. Returns false and fills err when the archive cannot be read.
     // The parent and bios zips next to the archive are consulted, because a split romset is

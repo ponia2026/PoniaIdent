@@ -88,6 +88,39 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         json_array(candidate.missing).c_str(), json_needs(candidate.needs).c_str());
 }
 
+std::string json_core_choice(const poniaident::CoreChoice& choice) {
+    std::string out = "{\"core\":\"";
+    out += json_escape(choice.core);
+    out += "\",\"reason\":\"";
+    out += json_escape(choice.reason);
+    out += "\",\"note\":\"";
+    out += json_escape(choice.note);
+    out += "\",\"verified\":";
+    out += choice.verified ? "true" : "false";
+    out += ",\"inferred\":";
+    out += choice.inferred ? "true" : "false";
+    out += ",\"options\":[";
+    for (std::size_t i = 0; i < choice.options.size(); ++i) {
+        const poniaident::CoreOption& option = choice.options[i];
+        if (i) out += ',';
+        out += "{\"core\":\"";
+        out += json_escape(option.core);
+        out += "\",\"score\":";
+        out += std::to_string(option.score);
+        out += ",\"completeness\":";
+        out += std::to_string(option.completeness);
+        out += ",\"verified\":";
+        out += option.verified ? "true" : "false";
+        out += ",\"available\":";
+        out += option.available ? "true" : "false";
+        out += ",\"first_download\":";
+        out += option.first_download ? "true" : "false";
+        out += '}';
+    }
+    out += "]}";
+    return out;
+}
+
 void print_json(const std::vector<poniaident::Identification>& results,
                 const std::vector<std::string>& dats) {
     std::printf("{\"tool\":\"poniaident\",\"version\":\"%s\",\"dats\":%s,\"archives\":[", kVersion,
@@ -95,9 +128,10 @@ void print_json(const std::vector<poniaident::Identification>& results,
     for (std::size_t i = 0; i < results.size(); ++i) {
         const poniaident::Identification& result = results[i];
         if (i) std::printf(",");
-        std::printf("{\"path\":\"%s\",\"dat_core\":\"%s\",\"entries\":%zu,\"candidates\":[",
+        std::printf("{\"path\":\"%s\",\"dat_core\":\"%s\",\"entries\":%zu,\"core_choice\":%s,"
+                    "\"candidates\":[",
                     json_escape(result.path).c_str(), json_escape(result.dat_core).c_str(),
-                    result.entry_count);
+                    result.entry_count, json_core_choice(result.core_choice).c_str());
         for (std::size_t c = 0; c < result.candidates.size(); ++c) {
             if (c) std::printf(",");
             print_candidate_json(result.candidates[c]);
@@ -126,7 +160,11 @@ void print_human(const std::vector<poniaident::Identification>& results, bool sh
         if (result.candidates.empty()) {
             ++unknown;
             if (show_all) {
-                std::printf("%-32s %-6s %-9s %-14s %-10s %s\n", name.c_str(), "-", "unknown", "-", "-", "-");
+                const std::string core_text = result.core_choice.core.empty()
+                                                  ? "-"
+                                                  : result.core_choice.core + "?";
+                std::printf("%-32s %-6s %-9s %-14s %-10s %s\n", name.c_str(), "-", "unknown", "-",
+                            core_text.c_str(), "(no dat knows it)");
             }
             continue;
         }
@@ -139,7 +177,22 @@ void print_human(const std::vector<poniaident::Identification>& results, bool sh
             default: ++unknown; break;
         }
 
+        // The core column answers "which .so do I run", which is not always the dat that
+        // produced the best candidate: that is what core_choice decides.
+        std::string core_text = result.core_choice.core.empty() ? best.core : result.core_choice.core;
+        if (result.core_choice.inferred) core_text += "?";
+
         std::string detail = best.set;
+        // If another core's dat also takes this romset, say so: that is a fallback worth having.
+        // On a verified row the answer is already "it runs", so the alternate is only noise there
+        // (the JSON still carries every option).
+        if (result.core_choice.options.size() > 1 && !result.core_choice.verified) {
+            detail += "  [alt:";
+            for (std::size_t o = 1; o < result.core_choice.options.size(); ++o) {
+                detail += " " + result.core_choice.options[o].core;
+            }
+            detail += "]";
+        }
         if (best.bios) detail += "  (bios)";
         if (best.inherited > 0) detail += "  (+" + std::to_string(best.inherited) + " from parent/bios)";
         if (!best.missing.empty()) {
@@ -159,7 +212,7 @@ void print_human(const std::vector<poniaident::Identification>& results, bool sh
         std::printf("%-32s %-6s %-9s %-14s %-10s %s\n", name.c_str(), score,
                     poniaident::to_string(best.confidence),
                     best.system.empty() ? "-" : best.system.c_str(),
-                    best.core.empty() ? "-" : best.core.c_str(), detail.c_str());
+                    core_text.empty() ? "-" : core_text.c_str(), detail.c_str());
     }
 
     std::printf("\n%zu archives: %zu certain, %zu probable, %zu weak, %zu unknown\n",
@@ -193,6 +246,7 @@ int main(int argc, char** argv) {
     std::vector<std::string> dat_paths;
     bool json = false;
     bool show_all = false;
+    poniaident::Target build_target = poniaident::Target::AndroidV7a;
 
     for (int i = 2; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -202,6 +256,15 @@ int main(int argc, char** argv) {
                 return 2;
             }
             dat_paths.push_back(argv[++i]);
+        } else if (arg == "--target") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "--target needs a name\n");
+                return 2;
+            }
+            if (!poniaident::parse_target(argv[++i], build_target)) {
+                std::fprintf(stderr, "unknown target: %s\n", argv[i]);
+                return 2;
+            }
         } else if (arg == "--json") {
             json = true;
         } else if (arg == "--all") {
@@ -224,6 +287,7 @@ int main(int argc, char** argv) {
     }
 
     poniaident::Identifier identifier;
+    identifier.set_target(build_target);
     std::string err;
     for (const std::string& dat_path : dat_paths) {
         if (!identifier.load_dat(dat_path, err)) {

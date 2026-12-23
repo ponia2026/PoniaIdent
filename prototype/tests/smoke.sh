@@ -35,6 +35,11 @@ games = {
     "eta": {"e1.bin": b"eta-one"},
     # omega is a clone of alpha, and its zip is a merged pack holding alpha's files too.
     "omega": {"o1.bin": b"omega-one"},
+    # theta is complete in the fbneo dat only; mame2010 wants one file more, so mame2010 is a
+    # worse explanation and must not be offered as an alternative.
+    "theta": {"t1.bin": b"theta-one"},
+    # iota is complete in both dats, which point at two different cores: a real either/or.
+    "iota": {"i1.bin": b"iota-one"},
 }
 bios = {
     "sysbios": {"sb1.bin": b"sysbios-one", "sb2.bin": b"sysbios-two"},
@@ -82,18 +87,24 @@ def game_xml(name, files, sourcefile=None, cloneof=None, romof=None, is_bios=Fal
 # fbneo.dat: no driver field at all, exactly like the real FBNeo dats.
 with open(os.path.join(work, "fbneo.dat"), "w", encoding="utf-8") as handle:
     lines = ['<?xml version="1.0"?>', "<datafile>"]
-    for name in ("alpha", "delta"):
+    for name in ("alpha", "delta", "theta", "iota"):
         lines.extend(game_xml(name, games[name]))
     lines.append("</datafile>")
     handle.write("\n".join(lines))
 
 # mame2010.xml: carries the driver field, which is what fills in the fbneo gaps.
 drivers = {"alpha": "capcom/cps1.cpp", "beta": "neogeo/neogeo.cpp",
-           "gamma": "pgm/pgm.cpp", "delta": "pgm/pgm.cpp"}
+           "gamma": "pgm/pgm.cpp", "delta": "pgm/pgm.cpp",
+           "theta": "alpha68k/alpha68k.cpp", "iota": "alpha68k/alpha68k.cpp"}
 bios_of = {"zeta": "sysbios", "eta": "gonebios"}
 with open(os.path.join(work, "mame2010.xml"), "w", encoding="utf-8") as handle:
     lines = ['<?xml version="1.0"?>', "<mame>"]
     for name, driver in drivers.items():
+        if name == "theta":
+            # mame2010 wants one more file, so it is a different (incomplete) candidate.
+            lines.extend(game_xml(name, dict(games[name], **{"t9.bin": b"theta-nine"}),
+                                  sourcefile=driver))
+            continue
         lines.extend(game_xml(name, games[name], sourcefile=driver))
     for name in ("zeta", "eta"):
         lines.extend(game_xml(name, dict(games[name], **inherited_roms[name]),
@@ -229,6 +240,39 @@ assert zeta["set"] == "zeta", zeta
 assert zeta["inherited"] == 1, zeta
 assert zeta["missing"] == [], zeta
 print("identify folder aware checks passed")
+PY
+
+echo "--- core choice ---"
+"$BIN" scan "$WORK/roms" "${DATS[@]}" --all --json > "$WORK/core.json" 2>/dev/null
+python3 - "$WORK/core.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    report = json.load(handle)
+by_name = {archive["path"].rsplit("/", 1)[-1]: archive for archive in report["archives"]}
+
+alpha = by_name["alpha.zip"]["core_choice"]
+assert alpha["core"] == "fbneo", alpha
+cores_seen = [option["core"] for option in alpha["options"]]
+assert len(cores_seen) == len(set(cores_seen)), "one entry per core: %s" % alpha
+assert cores_seen[0] == "fbneo", alpha   # the app's default for cps1 hardware comes first
+assert alpha["verified"] is True, alpha
+
+theta = by_name["theta.zip"]["core_choice"]
+assert [option["core"] for option in theta["options"]] == ["fbneo"], theta
+assert theta["verified"] is True, theta
+
+iota = by_name["iota.zip"]["core_choice"]
+assert sorted(option["core"] for option in iota["options"]) == ["fbneo", "mame2010"], iota
+assert iota["core"] == "fbneo", iota
+assert iota["verified"] is True, iota
+
+unknown = by_name["stranger.zip"]["core_choice"]
+assert unknown["inferred"] is True, unknown
+assert unknown["core"] == "fbneo", unknown
+assert unknown["verified"] is False, unknown
+print("core choice checks passed")
 PY
 
 echo "--- broken input ---"

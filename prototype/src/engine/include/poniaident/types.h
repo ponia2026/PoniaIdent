@@ -76,11 +76,36 @@ struct Candidate {
     std::vector<MissingGroup> needs;
 };
 
+// One core the romset could be run with, and how well that was verified.
+struct CoreOption {
+    std::string core;
+    std::string dat;
+    double score = 0.0;
+    double completeness = 0.0;
+    std::size_t matched = 0;
+    std::size_t expected = 0;
+    bool verified = false;        // this core's dat fully accounts for the archive
+    bool certain = false;         // the candidate itself is a certain match
+    bool available = false;       // the front end can provide this core at all
+    bool first_download = false;  // non-commercial license: first download only
+};
+
+// The answer to "which .so do I run", and what it rests on.
+struct CoreChoice {
+    std::string core;
+    std::string reason;
+    std::string note;
+    bool verified = false;  // the romset itself was verified against that core's dat
+    bool inferred = false;  // only the collection level fallback says so
+    std::vector<CoreOption> options;  // best first, every core that matched files
+};
+
 struct Identification {
     std::string path;
     std::string dat_core;  // core implied by the dat that produced the match
     std::size_t entry_count = 0;
     std::vector<Candidate> candidates;  // best first, at most three
+    CoreChoice core_choice;             // which core to launch, with its evidence
     bool has_match() const { return !candidates.empty(); }
 };
 

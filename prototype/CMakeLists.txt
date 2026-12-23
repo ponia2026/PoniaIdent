@@ -13,6 +13,7 @@ add_library(poniaident STATIC
   src/engine/zip_reader.cpp
   src/engine/dat_reader.cpp
   src/engine/dat_index.cpp
+  src/engine/core_choice.cpp
   src/engine/core_rules.cpp
   src/engine/identify.cpp
 )

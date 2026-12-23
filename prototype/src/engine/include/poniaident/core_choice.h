@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Ponia-Commercial
+// Copyright (c) 2026 Ponia
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "poniaident/types.h"
+
+namespace poniaident {
+
+// The five build targets the front end ships. Which core a system runs on differs between
+// them (32-bit ARM runs "mame" as mame2003_plus because full MAME does not fit the address
+// space), so a core recommendation without a target is only half an answer.
+enum class Target { LinuxX64, LinuxArm64, LinuxArm32, AndroidV8a, AndroidV7a };
+
+// "linux-x86_64", "linux-arm64", "linux-armhf", "android-v8a", "android-v7a".
+const char* target_name(Target target);
+
+// Accepts the names above plus a few spellings ("arm32", "v7a"). Returns false and leaves
+// out untouched when the name is unknown.
+bool parse_target(const std::string& name, Target& out);
+
+// The core the front end would launch for a system on a target. Empty when the system has
+// no core there. This mirrors the front end's published system table as data; the engine
+// does not link against, or copy code from, the front end tree.
+std::string default_core_for_system(const std::string& system, Target target);
+
+// Does the front end ship (or first-download) a core with this id at all?
+bool core_exists(const std::string& core);
+
+// True when the core's license forbids putting it in the installer, so it can only be
+// fetched on first use. That is a licensing fact about the core, not about the romset.
+bool core_needs_first_download(const std::string& core);
+
+// Turns the candidates for one archive into one answer to "which .so do I run".
+// Rules, in order:
+// 1. Only a candidate that actually matched files can name a core; a name alone cannot.
+// 2. A candidate whose rom list the archive satisfies completely beats one that only
+//    partly matched (completeness, not score, decides that).
+// 3. Among equals, the core the front end uses by default for that hardware wins.
+// 4. A result nobody validated is never given a core here; scan_folder fills in a
+//    collection level fallback instead.
+CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target);
+
+}  // namespace poniaident
