@@ -51,6 +51,7 @@ poniaident::Identifier ident;                 // build once, reuse
 std::string err;
 if (!ident.load_pack("poniaident.pidb", err)) { /* the pack is missing or damaged: say so, do not guess */ }
 ident.set_target(poniaident::Target::LinuxArm64);   // the build target decides which cores exist
+ident.set_use_full_mame(false);                     // default: never offer full MAME ("mamearcade"), see below
 // ident.set_system("mame");                        // optional: the platform folder says MAME or FBNeo
 
 poniaident::Identification r;
@@ -69,6 +70,14 @@ ident.scan_tree(root, all, errors,
 Threading: build and load on one thread, then `identify` / `scan_folder` / `scan_tree` are `const` and only read, so
 they can run on a worker thread. Do not call `load_*` / `set_*` while a scan runs. Run it off the UI thread: a folder of
 about 2,800 archives took 9 seconds in our test.
+
+### Full MAME is off by default
+
+`set_use_full_mame(false)` (the default; `--full-mame` turns it on in the command line tool) keeps the full MAME core
+out of every core list. The set is still identified from MAME's own list; only the core answer changes. A set that
+only full MAME's list verifies gets `fbneo` as a blind first try (`guess`, message code `full_mame_off`), and
+full MAME's own bios zips name no core. Turn it on only if the front end really offers that core. The default core for
+the `mame` system is `mame2003_plus`, and 32-bit targets never get full MAME.
 
 ### Asking about a whole collection
 

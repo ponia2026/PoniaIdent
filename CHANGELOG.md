@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc2
+
+- Full MAME (`mamearcade`) is kept out of the core options unless `set_use_full_mame(true)` / `--full-mame` is given;
+  a set only it verifies is answered with `fbneo` as a blind first try (message `full_mame_off`). The default core for
+  `mame` is `mame2003_plus`, 32-bit Android is treated like 32-bit Linux, and a light core wins a tie against full MAME.
+
+## 1.0.0-rc1
 
 - Licence is now AGPL-3.0-or-later OR the commercial license.
 - The shipped arcade pack no longer contains FBNeo data: it is built from MAME 0.289's own list plus the MAME 2003-Plus
