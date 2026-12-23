@@ -157,7 +157,9 @@ std::string core_from_dat_path(const std::string& dat_path) {
         {"mame2003", "mame2003"}, {"mame2010", "mame2010"}, {"mame2014", "mame2014"},
         {"mame2016", "mame2016"}, {"mame2000", "mame2000"}, {"mame2009", "mame2009"},
         {"fbneo", "fbneo"}, {"fbalpha", "fbalpha2012"}, {"finalburn", "fbneo"},
-        {"mame", "mame"},
+        // A dat simply called "mame" is the current MAME's own list; the core that runs it is
+        // the full MAME core, which the front end knows as "mamearcade".
+        {"mame", "mamearcade"},
     };
     for (const Known& entry : known) {
         if (stem.find(entry.needle) != std::string::npos) return entry.core;

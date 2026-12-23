@@ -13,8 +13,39 @@ Ships no emulator cores, no ROMs and no romset metadata. It is not part of the P
 
 ## Status
 
-Pre-alpha, design phase. Design and handoff notes live in `docs/` on the author's machine and are deliberately not
-tracked in this repository.
+Early release (0.x). The engine and the command line tool work; the interface and the JSON output may still change.
+Design notes live in `docs/` on the author's machine and are deliberately not tracked in this repository.
+
+## Build and use
+
+```
+cmake -S prototype -B prototype/build && cmake --build prototype/build
+prototype/build/poniaident scan <folder> --dat <dat.xml> [--dat <another.xml> ...] [--json] [--all] [--system mame|fbneo]
+prototype/build/poniaident identify <archive.zip> --dat <dat.xml> [--json]
+```
+
+Every `--dat` is a MAME-listxml or Logiqx style xml. Give it every dat that might describe your collection: a set that
+two dats both describe is judged against each, and the answer says which dat (and so which core) explains it. The dat's
+version has to fit the ROMs: a collection built for MAME 0.139 is described by a 0.139-era dat, not by today's.
+
+`poniaident scan` reads only the zip directories (nothing is unpacked), so a folder of a thousand archives takes seconds.
+
+## Getting the dats
+
+PoniaIdent never ships dats. They are fetched on your own machine from the upstream project:
+
+- **FBNeo** (`libretro/FBNeo`, folder `dats/`): `FinalBurn Neo (ClrMame Pro XML, Arcade only).dat` and
+  `... Neogeo only).dat`. The fetch script pins a commit instead of following `master`: it asks the GitHub API for
+  the current `master` SHA (or takes `-Ref <sha>`), downloads each file from `raw.githubusercontent.com/<sha>/dats/`,
+  checks the size against the API's, computes SHA-256, copies it to the destination, recomputes the hash after the copy,
+  rejects a file whose head, middle or tail 4 KB block is all zeros (a damaged copy), and writes `MANIFEST.json` with the
+  commit, date, set count, size and hash of every file. `-All` fetches every `*.dat` in that folder.
+- **MAME** (`mame.xml`): produced by the MAME build you want to match, with `mame -listxml > mame.xml` (about 12 s,
+  ~320 MB for 0.289, ~50,000 machines). `MANIFEST.json` records the MAME version it came from.
+- **Older MAME generations** (mame2003-plus, mame2010 and so on): use the matching `-listxml` of that version, or the
+  xml published with the libretro core. Check the file is complete; a truncated xml silently describes fewer sets.
+
+`dat/` is git-ignored except `dat/MANIFEST.json`, which pins the versions used for the numbers we publish.
 
 ## Licensing
 

@@ -161,7 +161,11 @@ bool read_dat(const std::string& path, std::vector<SetDef>& out, std::string& er
         const std::string name = tag_name(tag);
 
         if (name == "softwarelist") {
-            in_software_list = !closing;
+            // Older dats wrap a whole <softwarelist>...</softwarelist> block. MAME's own listxml
+            // instead puts a self closing <softwarelist name="..."/> inside a machine, which has
+            // no end tag and must not switch the reader into "skip everything" mode.
+            const bool self_closing = tag.size() >= 2 && tag[tag.size() - 2] == '/';
+            if (!self_closing) in_software_list = !closing;
         } else if (!in_software_list && (name == "game" || name == "machine")) {
             if (closing) {
                 if (have_set) {
@@ -180,6 +184,9 @@ bool read_dat(const std::string& path, std::vector<SetDef>& out, std::string& er
                 if (find_attr(tag, "romof", value)) current.romof = value;
                 if (find_attr(tag, "sourcefile", value)) current.sourcefile = value;
                 if (find_attr(tag, "isbios", value) && value == "yes") current.is_bios = true;
+                // A device (a sound chip, a cpu board) is not a game either; it is only ever
+                // borrowed by other machines, so it is treated like a bios.
+                if (find_attr(tag, "isdevice", value) && value == "yes") current.is_bios = true;
                 have_set = !current.name.empty();
             }
         } else if (!in_software_list && have_set && name == "rom" && !closing) {

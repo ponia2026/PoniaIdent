@@ -586,6 +586,72 @@ for archive in report["archives"]:
 print("revision, dat ratings and fallbacks checks passed")
 PY
 
+echo "--- mame listxml ---"
+mkdir -p "$WORK/lx/roms"
+python3 - "$WORK/lx" <<'PY'
+import os
+import sys
+import zipfile
+import zlib
+
+work = sys.argv[1]
+roms = os.path.join(work, "roms")
+
+def crc(data):
+    return "%08x" % (zlib.crc32(data) & 0xFFFFFFFF)
+
+def rom(name, data):
+    return '\t\t<rom name="%s" size="%d" crc="%s"/>' % (name, len(data), crc(data))
+
+pa = {"p1.bin": b"parent-one", "p2.bin": b"parent-two"}
+ca = {"c1.bin": b"clone-only"}
+other = {"o1.bin": b"other-one"}
+stray = {"s1.bin": b"stranger"}
+
+# MAME's own listxml: a self closing <softwarelist/> sits inside a machine and has no end tag.
+# The machines after it must still be read.
+lines = ['<?xml version="1.0"?>', "<mame build=\"x\">",
+         '\t<machine name="first" sourcefile="a/b.cpp">',
+         '\t\t<softwarelist tag="cart_list" name="vc4000" status="original"/>',
+         "\t</machine>",
+         '\t<machine name="mrg" sourcefile="cps1.cpp">']
+lines += [rom(n, d) for n, d in pa.items()]
+lines += ["\t</machine>",
+          '\t<machine name="dev1" isdevice="yes">']
+lines += [rom(n, d) for n, d in stray.items()]
+lines += ["\t</machine>",
+          '\t<machine name="lone" sourcefile="cps1.cpp">']
+lines += [rom(n, d) for n, d in other.items()]
+lines += ["\t</machine>", "</mame>", ""]
+with open(os.path.join(work, "mame.xml"), "w", encoding="utf-8") as handle:
+    handle.write("\n".join(lines))
+
+def write_zip(name, files):
+    with zipfile.ZipFile(os.path.join(roms, name + ".zip"), "w", zipfile.ZIP_STORED) as arc:
+        for n, d in files.items():
+            arc.writestr(n, d)
+
+write_zip("lone", other)
+PY
+
+"$BIN" scan "$WORK/lx/roms" --dat "$WORK/lx/mame.xml" --all --json > "$WORK/lx.json" 2>/dev/null
+python3 - "$WORK/lx.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    report = json.load(handle)
+by_name = {a["path"].rsplit("/", 1)[-1]: a for a in report["archives"]}
+
+# The set after the self closing softwarelist was read, and the dat maps to the full MAME core.
+lone = by_name["lone.zip"]
+assert lone["candidates"][0]["set"] == "lone", lone["candidates"]
+assert lone["core_choice"]["core"] == "mamearcade", lone["core_choice"]
+assert lone["core_choice"]["options"][0]["available"] is True, lone["core_choice"]
+
+print("listxml checks passed")
+PY
+
 echo "--- broken input ---"
 printf 'this is not a zip' > "$WORK/roms/broken.zip"
 if "$BIN" identify "$WORK/roms/broken.zip" "${DATS[@]}" > /dev/null 2>&1; then

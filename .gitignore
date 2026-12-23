@@ -11,3 +11,10 @@ dist/
 *~
 Thumbs.db
 .DS_Store
+
+# Third-party datasets: huge, regenerable via the dat fetch script described in the README
+# Keep them physically present for development, but out of version control.
+# MANIFEST.json stays tracked on purpose: it pins the FBNeo commit / MAME build
+# that the local datasets were generated from.
+dat/*
+!dat/MANIFEST.json
