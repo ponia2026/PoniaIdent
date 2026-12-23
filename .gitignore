@@ -1,6 +1,10 @@
 # Local design and handoff notes stay on the working machine
 docs/*.md
 
+# Python bytecode
+__pycache__/
+*.pyc
+
 # Build output
 build*/
 out/
