@@ -11,6 +11,39 @@ already know which dat you want", PoniaIdent starts from "a pile of archives nob
 
 Ships no emulator cores, no ROMs and no romset metadata. It is not part of the PoniaEmu project.
 
+## Preview
+
+A folder of arcade zips, scanned (`poniaident scan <folder> --pack arcade.pidb`):
+
+```
+ARCHIVE                          SCORE  CONFIDENCE SYSTEM         CORE       SET (missing)
+-------------------------------- ------ --------- --------       ---------- ----------------------------------------
+1941.zip                         0.81   certain   cps1           fbneo      1941  (merged pack, +34 extra files)
+1944j.zip                        1.00   certain   cps2           fbneo      1944j  [alt: mame2003_plus mame2010]  (diff pack 3/3)  needs 1944.zip:15
+19xxjr2.zip                      0.94   probable  cps2           fbneo      19xxjr2  [alt: mame2003_plus mame2010]  (revision of 19xxjr2: 12 files differ)
+2020bb.zip                       0.44   weak      neogeo         mame2010   2020bb  [alt: fbneo mame2003_plus]  (-24/33)  needs neogeo.zip:24 (bios)
+bgaregga.zip                     0.79   certain   battleg        fbneo      bgaregga  (merged pack, +22 extra files)
+ffightae.zip                     0.72   probable  cps1           fbneo      ffightae  [alt: mame2003_plus mame2010]  (-3/9)  needs ffight.zip:3
+
+6 archives: 3 certain, 2 probable, 1 weak, 0 unknown
+```
+
+Reading a row: `1944j.zip` is the set `1944j`, a package that holds only what differs from its parent, so it also says which zip
+it still needs (`1944.zip`); `fbneo` is the core to run it with, `mame2003_plus` and `mame2010` are the alternatives to
+try if that fails. `19xxjr2.zip` carries the set's file names but twelve of the files were changed (a translation or a
+patch), so it is a probable match and the core may refuse it. `2020bb.zip` is incomplete here only because the Neo Geo
+bios zip is not in the folder.
+
+The same scan as JSON (`--json`, or one object per line with `--ndjson`) carries, per archive, the candidates with their
+completeness, what is missing and where it lives, the dat's title for the set, the ordered list of cores, and every
+explanation as a message code plus arguments for a front end to translate:
+
+```json
+{"set":"1943mii","title":"1943: The Battle of Midway Mark II (US)","confidence":"certain","completeness":1.0,
+ "core_choice":{"core":"fbneo","verified":true,"reason_msg":{"code":"matches_dat","args":["fbneo"]},
+                "options":[{"core":"fbneo","guess":false},{"core":"mame2003_plus","guess":false},{"core":"mame2010","guess":true}]}}
+```
+
 ## Status
 
 1.0.0 release candidate 1. The engine and the command line tool are feature complete for zip archives; the JSON output
