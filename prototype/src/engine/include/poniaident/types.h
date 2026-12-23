@@ -87,6 +87,11 @@ struct Candidate {
     // in the archive at all.
     bool revised = false;
 
+    // A merged pack: every file the set needs is here, plus files of its clones and bios. The
+    // extras do not stop it loading, so it counts as a complete, certain match.
+    bool merged = false;
+    std::size_t extras = 0;
+
     // Taken from the dat, not measured here: how the dat's authors rate this set, and how many of
     // its roms are flagged as bad or missing dumps.
     std::string driver_status;

@@ -66,6 +66,27 @@ void DatIndex::build(const std::vector<SetDef>& sets) {
     build_split_index();
 }
 
+bool DatIndex::key_in_family(std::uint64_t key, const SetDef& set) const {
+    auto root_of = [this](const SetDef* walk) {
+        for (int depth = 0; depth < 4 && walk; ++depth) {
+            const std::string next = !walk->parent.empty() ? walk->parent : walk->romof;
+            if (next.empty()) break;
+            const SetDef* ancestor = find(next);
+            if (!ancestor || ancestor == walk) break;
+            walk = ancestor;
+        }
+        return walk;
+    };
+
+    const auto it = by_key_.find(key);
+    if (it == by_key_.end()) return false;
+    const SetDef* root = root_of(&set);
+    for (const auto& location : it->second) {
+        if (root_of(&sets_[location.first]) == root) return true;
+    }
+    return false;
+}
+
 bool DatIndex::is_hardware_set(const std::string& name) const {
     const auto borrowed = romof_refs_.find(name);
     if (borrowed == romof_refs_.end() || borrowed->second < 8) return false;

@@ -586,7 +586,7 @@ for archive in report["archives"]:
 print("revision, dat ratings and fallbacks checks passed")
 PY
 
-echo "--- mame listxml ---"
+echo "--- mame listxml, merged packs ---"
 mkdir -p "$WORK/lx/roms"
 python3 - "$WORK/lx" <<'PY'
 import os
@@ -617,6 +617,10 @@ lines = ['<?xml version="1.0"?>', "<mame build=\"x\">",
          '\t<machine name="mrg" sourcefile="cps1.cpp">']
 lines += [rom(n, d) for n, d in pa.items()]
 lines += ["\t</machine>",
+          '\t<machine name="mrgc" cloneof="mrg" romof="mrg" sourcefile="cps1.cpp">']
+lines += [rom(n, d) for n, d in pa.items()]
+lines += [rom(n, d) for n, d in ca.items()]
+lines += ["\t</machine>",
           '\t<machine name="dev1" isdevice="yes">']
 lines += [rom(n, d) for n, d in stray.items()]
 lines += ["\t</machine>",
@@ -631,6 +635,12 @@ def write_zip(name, files):
         for n, d in files.items():
             arc.writestr(n, d)
 
+merged = dict(pa)
+merged.update(ca)
+write_zip("mrg", merged)                       # the parent's files plus its clone's: a merged pack
+unrelated = dict(pa)
+unrelated.update(stray)
+write_zip("mrg2", unrelated)                   # same, but the extra file is a device's, not a clone's
 write_zip("lone", other)
 PY
 
@@ -649,7 +659,15 @@ assert lone["candidates"][0]["set"] == "lone", lone["candidates"]
 assert lone["core_choice"]["core"] == "mamearcade", lone["core_choice"]
 assert lone["core_choice"]["options"][0]["available"] is True, lone["core_choice"]
 
-print("listxml checks passed")
+# A parent's files plus its clone's are a merged pack, and a complete one.
+mrg = by_name["mrg.zip"]["candidates"][0]
+assert mrg["set"] == "mrg" and mrg["merged"] is True and mrg["extras"] == 1, mrg
+assert mrg["confidence"] == "certain", mrg
+
+# An extra file that belongs to nothing in the family is not explained away.
+mrg2 = by_name["mrg2.zip"]["candidates"][0]
+assert mrg2["merged"] is False, mrg2
+print("listxml and merged pack checks passed")
 PY
 
 echo "--- broken input ---"

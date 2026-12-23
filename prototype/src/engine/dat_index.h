@@ -36,6 +36,10 @@ public:
     // hardware behind an archive, never the game, so it must never become the answer.
     bool is_hardware_set(const std::string& name) const;
 
+    // Does any set of the same family (the set's root through cloneof/romof) own this file?
+    // Used to tell "extra files that belong to its clones or bios" from "files of something else".
+    bool key_in_family(std::uint64_t key, const SetDef& set) const;
+
     // The files a split romset has to carry itself: its rom list minus everything its clone
     // parent and bios already provide. Empty for a set with nothing to diff against.
     const std::vector<std::uint64_t>& own_keys(std::size_t set) const;

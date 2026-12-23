@@ -432,6 +432,34 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                                    kDatOrderBonus * static_cast<double>(dat_rank);
             candidate.confidence = confidence_of(candidate.score, candidate.completeness);
 
+            // A merged pack carries the set's own files and then some: the files of its clones
+            // or of the bios it uses. Loading only needs the set's own files, so a complete set
+            // with extras is as good as a tidy one, provided the extras really belong to the
+            // same family and are not files of some unrelated game.
+            // Only when the archive is named after this very set: a complete set under another
+            // name is the parent of what the user holds, and promoting it to certain would be
+            // exactly the wrong-game answer this tool must not give.
+            if (candidate.name_match && candidate.completeness >= 1.0 - 1e-9 &&
+                candidate.missing.empty() && candidate.confidence != Confidence::certain) {
+                std::unordered_set<std::uint64_t> own;
+                for (const RomDef& rom : set->roms) {
+                    if (rom.has_crc) own.insert(rom_key(rom.size, rom.crc));
+                }
+                std::size_t extras = 0, explained = 0;
+                for (const ZipEntry& item : archive.entries) {
+                    if (item.size == 0) continue;
+                    const std::uint64_t key = rom_key(item.size, item.crc);
+                    if (own.count(key)) continue;
+                    ++extras;
+                    if (index.key_in_family(key, *set)) ++explained;
+                }
+                if (extras > 0 && explained * 2 >= extras) {
+                    candidate.merged = true;
+                    candidate.extras = extras;
+                    candidate.confidence = Confidence::certain;
+                }
+            }
+
             // A certain result has nothing to act on; a bios file it could optionally use is
             // noise there. Only sets that might not run carry a "needs" list.
             if (candidate.confidence == Confidence::certain) candidate.needs.clear();
@@ -443,6 +471,34 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
             candidate.core_reason = suggestion.reason;
 
             candidates.push_back(std::move(candidate));
+        }
+    }
+
+    // When the archive's own name is a set in some dat family, that family is what the user
+    // means; another family's set that merely shares files with it (often by borrowing a parent
+    // zip from the same folder) must not outrank it. Only applies when more than one family
+    // is loaded and the name does not appear in all of them; with no match left in those
+    // families the full list stays.
+    if (stem_is_set && impl_->system_filter.empty()) {
+        std::vector<std::string> named_families;
+        for (const Impl::Loaded& loaded : impl_->dats) {
+            const SetDef* named = loaded.index->find(stem);
+            if (!named || named->roms.empty()) continue;
+            const std::string family = dat_family(loaded.core);
+            if (std::find(named_families.begin(), named_families.end(), family) ==
+                named_families.end()) {
+                named_families.push_back(family);
+            }
+        }
+        std::vector<Candidate> in_family;
+        for (const Candidate& candidate : candidates) {
+            if (std::find(named_families.begin(), named_families.end(), dat_family(candidate.dat)) !=
+                named_families.end()) {
+                in_family.push_back(candidate);
+            }
+        }
+        if (!in_family.empty() && in_family.size() < candidates.size()) {
+            candidates = std::move(in_family);
         }
     }
 
