@@ -84,10 +84,42 @@ parent, rating, title, rom file names, sizes and crc32). The three common arcade
 mame2003-plus: 24,129 sets) become a 9.6 MB file, about 2.7 MB compressed, that loads in 0.25 s with about 80 MB, and
 the answers are byte for byte what the dats give. A damaged or foreign file is refused, never half read.
 
-How PoniaEmu gets a pack is **not decided yet** and is not something this repository does: dats keep their own terms
-(MAME and FBNeo are non-commercial), so a shipped pack has to respect them. Until that is settled, build the pack in
-your own build step from dats you fetch, and keep it out of version control. The format is versioned; a reader that
-does not know a version refuses it.
+**Where the pack comes from: build it on the user's machine, from dats downloaded there.** Nothing is shipped. This
+repository holds no dat and no pack (it tracks only `dat/MANIFEST.json`; any dats next to a checkout are local and
+git-ignored), and the dats keep their own terms (MAME and FBNeo are non-commercial), so a front end fetches them the
+way it already fetches cores on first use, and compiles them once:
+
+| File (upstream URL) | Size | Gives |
+|---|---|---|
+| `https://raw.githubusercontent.com/libretro/FBNeo/<commit>/dats/FinalBurn%20Neo%20(ClrMame%20Pro%20XML,%20Arcade%20only).dat` | 15.4 MB | fbneo |
+| same folder, `...Neogeo%20only).dat` | 2.9 MB | fbneo (Neo Geo) |
+| `https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/mame/MAME%202010%20XML.xml` | 43.4 MB | mame2010 |
+| same folder, `MAME%202003-Plus%20XML.xml` | 20.1 MB | mame2003_plus |
+
+About 82 MB, once. Pin the FBNeo `<commit>` (the dats move with the core) and record the URLs and versions you used.
+The core name of each source comes from the **file name**, so keep `FinalBurn Neo`, `MAME 2010` and `MAME 2003-Plus`
+in the names you save (or pass your own names containing `fbneo`, `mame2010`, `mame2003-plus`). The FBNeo arcade dat
+and the MAME 2010 xml are the same size, byte for byte, as the files our numbers were measured on; the 2003-Plus file
+is an older snapshot of that core's list (4,858 sets) than the one used in the measurements, so a few newer sets in
+that core are not recognized. The libretro-database repository is CC BY-SA 4.0: one more reason to download on the
+user's machine instead of redistributing.
+
+```cpp
+#include <poniaident/pack.h>
+// after the downloads, off the UI thread:
+std::size_t sets = 0; std::string err;
+bool ok = poniaident::build_pack({fbneo_arcade, fbneo_neogeo, mame2010_xml, mame2003plus_xml},
+                                 data_dir + "/poniaident.pidb", sets, err);   // ~10 MB, about a second
+// then, at every start:
+if (file_exists(pack)) ident.load_pack(pack, err);      // no pack -> no identification, nothing else changes
+```
+
+Behavior when there is no pack: skip identification and keep what the front end does today. The pack is optional; the
+rest of the engine does not depend on it being there. Rebuild it when the user updates the data or the pack format
+version changes (`load_pack` refuses a file it does not understand). A download that fails leaves the previous pack in
+place.
+
+The format is versioned; a reader that does not know a version refuses it.
 
 Dat version matters: a pack built from today's MAME describes today's romsets, not a collection made for 0.139.
 Include the dats that match the collections your users really have.
