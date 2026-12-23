@@ -19,19 +19,35 @@ add_library(poniaident STATIC
   src/engine/identify.cpp
   src/engine/pack.cpp
   src/engine/messages.cpp
+  src/engine/layout.cpp
 )
 target_include_directories(poniaident
   PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/include
   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/engine
 )
 
-add_executable(poniaident_cli src/cli/main.cpp)
-set_target_properties(poniaident_cli PROPERTIES OUTPUT_NAME poniaident)
-target_link_libraries(poniaident_cli PRIVATE poniaident)
+# Built on its own, this project makes the command line tool and the tests. Pulled into
+# another project (FetchContent, add_subdirectory) it only makes the library, so a front end
+# does not compile what it does not use.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  set(PONIAIDENT_IS_TOP_LEVEL ON)
+else()
+  set(PONIAIDENT_IS_TOP_LEVEL OFF)
+endif()
+option(PONIAIDENT_BUILD_CLI "Build the poniaident command line tool" ${PONIAIDENT_IS_TOP_LEVEL})
+option(PONIAIDENT_BUILD_TESTS "Build and register the tests" ${PONIAIDENT_IS_TOP_LEVEL})
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(poniaident PRIVATE -Wall -Wextra)
-  target_compile_options(poniaident_cli PRIVATE -Wall -Wextra)
+endif()
+
+if(PONIAIDENT_BUILD_CLI)
+  add_executable(poniaident_cli src/cli/main.cpp)
+  set_target_properties(poniaident_cli PROPERTIES OUTPUT_NAME poniaident)
+  target_link_libraries(poniaident_cli PRIVATE poniaident)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(poniaident_cli PRIVATE -Wall -Wextra)
+  endif()
 endif()
 
 # The engine is published as a static library plus headers so that the free application
@@ -39,6 +55,11 @@ endif()
 install(TARGETS poniaident ARCHIVE DESTINATION lib)
 install(DIRECTORY src/engine/include/ DESTINATION include)
 
-enable_testing()
-add_test(NAME smoke
-         COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.sh $<TARGET_FILE:poniaident_cli>)
+if(PONIAIDENT_BUILD_TESTS AND PONIAIDENT_BUILD_CLI)
+  enable_testing()
+  add_test(NAME smoke
+           COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.sh $<TARGET_FILE:poniaident_cli>)
+  add_executable(pack_memory_test tests/pack_memory_test.cpp)
+  target_link_libraries(pack_memory_test PRIVATE poniaident)
+  add_test(NAME pack_memory COMMAND pack_memory_test)
+endif()

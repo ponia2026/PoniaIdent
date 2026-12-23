@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Licence is now AGPL-3.0-or-later OR the commercial license.
+- The shipped arcade pack no longer contains FBNeo data: it is built from MAME 0.289's own list plus the MAME 2010
+  and MAME 2003-Plus lists (65,228 sets, 17.6 MB). Against the 291 Pegasus games and 116 EmuELEC archives we measured,
+  recognition is 94.2% and 95.7% (96.6% and 84.5% with FBNeo data). FBNeo's dat can still be loaded by a user.
+- `survey <root>` and the `layout` API: tells a Pegasus collection (`metadata.pegasus.txt`, the core is declared per
+  game) from an EmuELEC one (`gamelist.xml`, no core declared) from a bare pile of roms, classifies first-level
+  folders (bios and other infrastructure, arcade systems and the dat family they imply, `arcade` as "no hint",
+  console / computer folders, spelling variants) and reduces a Pegasus `launch` line to the core it names.
+
 ## 1.0.0-rc1
 
 First release candidate.
@@ -23,6 +34,9 @@ First release candidate.
 - `scan -r` for a folder tree and `--ndjson` for line by line output with progress.
 - Every sentence is a message code plus arguments (with an English fallback), so front ends can translate; the dat's
   title for each set is reported.
+- `load_pack_memory` loads an answer pack that is already in memory (a resource embedded in the program) and refuses
+  damaged buffers; `build_arcade_pack.py` builds the arcade pack and records its sources and hashes in
+  `dat/MANIFEST.json`. Pulled in as a subproject, only the library is built.
 
 Known limits: only zip archives (no 7z yet); identification is only as good as the dat you give it, and a dat has to
 fit the ROM version; "complete" means the files match the dat, not that a core was run on them.

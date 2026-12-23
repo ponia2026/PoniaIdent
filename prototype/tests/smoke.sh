@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Ponia-Commercial
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
 # Copyright (c) 2026 Ponia
 #
 # End to end check of the milestone 1 + 2 engine: build fixtures, identify them, compare.
@@ -730,6 +730,89 @@ assert kinds == ["header", "archive", "folder", "archive", "folder", "summary"],
 assert lines[-1]["archives"] == 2 and lines[-1]["certain"] + lines[-1]["probable"] >= 1, lines[-1]
 assert lines[1]["core_choice"]["reason_msg"]["code"], lines[1]
 print("recursive scan and line output checks passed")
+PY
+
+echo "--- collection layout ---"
+LAY="$WORK/layout"
+mkdir -p "$LAY/pg/Roms/A" "$LAY/pg/bios" "$LAY/pg/NESH" "$LAY/ee/arcade" "$LAY/ee/bios" "$LAY/ee/supergrafx" "$LAY/bare/arcade"
+cat > "$LAY/pg/Roms/A/metadata.pegasus.txt" <<'META'
+collection: T
+launch: retroarch -L cores/fbalpha_libretro.dll {file.path}
+
+game: G1
+file: a.zip
+
+game: G2
+file: b.zip
+launch: x -L cores/mame2003_plus_libretro.dll
+
+game: G3
+file: c.zip
+launch: x -L cores/snes9x_libretro.dll
+META
+printf '<gameList></gameList>' > "$LAY/ee/arcade/gamelist.xml"
+"$BIN" survey "$LAY/pg" --json > "$WORK/pg.json"
+"$BIN" survey "$LAY/ee" --json > "$WORK/ee.json"
+"$BIN" survey "$LAY/bare" --json > "$WORK/bare.json"
+python3 - "$WORK/pg.json" "$WORK/ee.json" "$WORK/bare.json" <<'PY'
+import json
+import sys
+
+pg, ee, bare = (json.load(open(p, encoding="utf-8")) for p in sys.argv[1:4])
+assert pg["layout"] == "pegasus" and ee["layout"] == "emuelec" and bare["layout"] == "bare"
+kinds = {f["name"]: f for f in pg["folders"]}
+assert kinds["bios"]["kind"] == "infrastructure", kinds
+assert kinds["NESH"]["kind"] == "other_system" and kinds["NESH"]["system"] == "nes", kinds
+assert pg["pegasus"]["games"] == 3 and pg["pegasus"]["declared"] == 3, pg
+# a game's own launch wins over the collection's; fbalpha is the fbneo family
+assert pg["pegasus"]["cores"] == {"fbneo": 1, "mame2003_plus": 1, "snes9x": 1}, pg
+ee_kinds = {f["name"]: f for f in ee["folders"]}
+assert ee_kinds["arcade"]["kind"] == "arcade_open" and ee_kinds["arcade"]["dat_family"] == "", ee_kinds
+assert ee_kinds["supergrafx"]["system"] == "supergrafx", ee_kinds
+print("layout checks passed")
+PY
+
+echo "--- pegasus plan ---"
+PL="$WORK/plan"
+mkdir -p "$PL/Roms"
+cp "$WORK/roms/alpha.zip" "$PL/Roms/fb.zip"
+cp "$WORK/roms/alpha.zip" "$PL/Roms/mm.zip"
+printf 'x' > "$PL/Roms/other.zip"
+cat > "$PL/Roms/metadata.pegasus.txt" <<'META'
+collection: P
+launch: r -L cores/fbneo_libretro.dll {file.path}
+
+game: Declared
+file: fb.zip
+
+game: ByDat
+file: mm.zip
+launch: r -L cores/mame2010_libretro.dll {file.path}
+
+game: Other
+file: other.zip
+launch: r -L cores/snes9x_libretro.dll {file.path}
+
+game: Gone
+file: gone.zip
+META
+"$BIN" plan "$PL" --pack "$WORK/answers.pidb" --json > "$WORK/plan.json"
+python3 - "$WORK/plan.json" <<'PY'
+import json
+import sys
+
+plan = json.load(open(sys.argv[1], encoding="utf-8"))
+games = {g["game"]: g for g in plan["games"]}
+# fbneo declared: taken at its word, no dat is consulted
+assert games["Declared"]["how"] == "declared" and games["Declared"]["core"] == "fbneo", games["Declared"]
+assert "identification" not in games["Declared"], games["Declared"]
+# a mame family game goes through the pack
+assert games["ByDat"]["how"] == "dat" and "identification" in games["ByDat"], games["ByDat"]
+# other cores are reported as declared, never matched against dats
+assert games["Other"]["how"] == "declared" and games["Other"]["core"] == "snes9x", games["Other"]
+assert games["Gone"]["how"] == "missing", games["Gone"]
+assert plan["summary"] == {"declared": 2, "dat": 1, "missing": 1, "unsupported": 0}, plan["summary"]
+print("plan checks passed")
 PY
 
 echo "--- broken input ---"

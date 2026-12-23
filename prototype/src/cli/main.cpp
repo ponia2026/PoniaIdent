@@ -1,11 +1,17 @@
-// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Ponia-Commercial
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
 // Copyright (c) 2026 Ponia
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
 
+#include <algorithm>
+#include <filesystem>
+#include <map>
+
 #include "poniaident/identify.h"
+#include "poniaident/layout.h"
 #include "poniaident/pack.h"
 
 namespace {
@@ -20,6 +26,8 @@ void print_usage() {
         "  poniaident scan <folder> [--pack <file> | --dat <file>] [--json] [--all]\n"
         "  poniaident identify <archive.zip> [--pack <file> | --dat <file>] [--json]\n"
         "  poniaident pack <out.pidb> --dat <file> [--dat <file> ...]\n"
+        "  poniaident plan <pegasus-root> [--pack <file> | --dat <file>] [--json]    read the core each Pegasus game declares\n"
+        "  poniaident survey <root> [--json]    what kind of collection a folder is\n"
         "\n"
         "options:\n"
         "  --pack <file> answer pack to match against; without --pack and --dat the\n"
@@ -332,6 +340,188 @@ void print_human(const std::vector<poniaident::Identification>& results, bool sh
                 results.size(), certain, probable, weak, unknown);
 }
 
+// What a root folder is: Pegasus or EmuELEC style or a bare pile of roms, how each first-level
+// folder is read, and for Pegasus how many games declare which core.
+int run_survey(const std::string& root, bool json) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (!fs::is_directory(root, ec)) {
+        std::fprintf(stderr, "not a folder: %s\n", root.c_str());
+        return 1;
+    }
+    const poniaident::Layout layout = poniaident::detect_layout(root);
+
+    struct Row {
+        std::string name;
+        poniaident::FolderClass klass;
+    };
+    std::vector<Row> rows;
+    for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code type_ec;
+        if (!it->is_directory(type_ec)) continue;
+        std::string name = it->path().filename().string();
+        if (name.empty()) continue;
+        rows.push_back({name, poniaident::classify_folder(name)});
+    }
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.name < b.name; });
+
+    // Pegasus: count games per declared core family, and per core.
+    std::map<std::string, std::size_t> by_core;
+    std::size_t games = 0, declared = 0, metadata_files = 0;
+    if (layout == poniaident::Layout::pegasus) {
+        for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
+             !ec && it != end; it.increment(ec)) {
+            std::error_code type_ec;
+            if (!it->is_regular_file(type_ec)) continue;
+            if (it->path().filename().string() != "metadata.pegasus.txt") continue;
+            std::vector<poniaident::PegasusCollection> collections;
+            std::string read_err;
+            if (!poniaident::read_pegasus_metadata(it->path().string(), collections, read_err)) continue;
+            ++metadata_files;
+            for (const poniaident::PegasusCollection& c : collections) {
+                for (const poniaident::PegasusGame& g : c.games) {
+                    ++games;
+                    if (g.declared.family.empty()) continue;
+                    ++declared;
+                    ++by_core[g.declared.core];
+                }
+            }
+        }
+    }
+
+    const char* kind_names[] = {"infrastructure", "arcade_dat", "arcade_open", "other_system", "unknown"};
+    if (json) {
+        std::printf("{\"tool\":\"poniaident\",\"version\":\"%s\",\"layout\":\"%s\",\"folders\":[",
+                    kVersion, poniaident::to_string(layout));
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            if (i) std::printf(",");
+            std::printf("{\"name\":\"%s\",\"kind\":\"%s\",\"system\":\"%s\",\"dat_family\":\"%s\"}",
+                        json_escape(rows[i].name).c_str(), kind_names[static_cast<int>(rows[i].klass.kind)],
+                        json_escape(rows[i].klass.system).c_str(),
+                        json_escape(rows[i].klass.dat_family).c_str());
+        }
+        std::printf("],\"pegasus\":{\"metadata_files\":%zu,\"games\":%zu,\"declared\":%zu,\"cores\":{",
+                    metadata_files, games, declared);
+        bool first = true;
+        for (const auto& item : by_core) {
+            std::printf("%s\"%s\":%zu", first ? "" : ",", json_escape(item.first).c_str(), item.second);
+            first = false;
+        }
+        std::printf("}}}\n");
+        return 0;
+    }
+
+    std::printf("layout: %s\n\n", poniaident::to_string(layout));
+    std::printf("%-24s %-15s %-14s %s\n", "FOLDER", "KIND", "SYSTEM", "DAT");
+    for (const Row& row : rows) {
+        std::printf("%-24s %-15s %-14s %s\n", row.name.c_str(),
+                    kind_names[static_cast<int>(row.klass.kind)],
+                    row.klass.system.empty() ? "-" : row.klass.system.c_str(),
+                    row.klass.dat_family.empty() ? "-" : row.klass.dat_family.c_str());
+    }
+    if (layout == poniaident::Layout::pegasus) {
+        std::printf("\n%zu metadata files, %zu games, %zu declare a core\n", metadata_files, games, declared);
+        for (const auto& item : by_core) std::printf("  %-18s %zu\n", item.first.c_str(), item.second);
+    }
+    return 0;
+}
+
+// One Pegasus game, answered from what the collection itself declares. A game that declares the
+// FBNeo family is taken at its word and no dat is read for it (the MAME lists would only call an
+// FBNeo romset incomplete). A MAME-family game is identified against the answer pack. Any other
+// declared core is reported as declared, nothing is checked.
+int run_plan(const std::string& root, poniaident::Identifier& identifier, bool json) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (!fs::is_directory(root, ec)) {
+        std::fprintf(stderr, "not a folder: %s\n", root.c_str());
+        return 1;
+    }
+    if (poniaident::detect_layout(root) != poniaident::Layout::pegasus) {
+        std::fprintf(stderr, "no metadata.pegasus.txt found: plan reads Pegasus collections, use scan for the rest\n");
+        return 1;
+    }
+
+    std::size_t declared_only = 0, from_dat = 0, missing = 0, unsupported = 0;
+    bool first = true;
+    if (json) std::printf("{\"tool\":\"poniaident\",\"version\":\"%s\",\"games\":[", kVersion);
+    for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
+         !ec && it != end; it.increment(ec)) {
+        std::error_code type_ec;
+        if (!it->is_regular_file(type_ec) || it->path().filename().string() != "metadata.pegasus.txt") continue;
+        std::vector<poniaident::PegasusCollection> collections;
+        std::string read_err;
+        if (!poniaident::read_pegasus_metadata(it->path().string(), collections, read_err)) continue;
+        const fs::path base = it->path().parent_path();
+
+        for (const poniaident::PegasusCollection& collection : collections) {
+            for (const poniaident::PegasusGame& game : collection.games) {
+                for (const std::string& file : game.files) {
+                    const fs::path full = fs::path(file).is_absolute() ? fs::path(file) : base / file;
+                    std::string how = "declared";  // declared | dat | missing | unsupported
+                    std::string core = game.declared.core;
+                    poniaident::Identification identification;
+                    bool identified = false;
+
+                    if (!fs::exists(full, type_ec)) {
+                        how = "missing";
+                        ++missing;
+                    } else if (game.declared.family == "mame" || game.declared.family.empty()) {
+                        std::string ext = full.extension().string();
+                        for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                        std::string err;
+                        if (ext != ".zip") {
+                            how = "unsupported";
+                            ++unsupported;
+                        } else if (identifier.identify(full.string(), identification, err)) {
+                            how = "dat";
+                            identified = true;
+                            ++from_dat;
+                            if (!identification.core_choice.core.empty()) core = identification.core_choice.core;
+                        } else {
+                            how = "unsupported";
+                            ++unsupported;
+                        }
+                    } else {
+                        ++declared_only;
+                    }
+
+                    const std::string rel = fs::relative(full, root, type_ec).generic_string();
+                    if (json) {
+                        std::printf("%s{\"collection\":\"%s\",\"game\":\"%s\",\"path\":\"%s\","
+                                    "\"declared\":\"%s\",\"how\":\"%s\",\"core\":\"%s\"",
+                                    first ? "" : ",", json_escape(collection.name).c_str(),
+                                    json_escape(game.title).c_str(), json_escape(rel).c_str(),
+                                    json_escape(game.declared.core).c_str(), how.c_str(), json_escape(core).c_str());
+                        if (identified) {
+                            std::printf(",\"identification\":");
+                            print_archive_json(identification, nullptr);
+                        }
+                        std::printf("}");
+                    } else {
+                        std::string detail;
+                        if (identified && !identification.candidates.empty()) {
+                            const poniaident::Candidate& best = identification.candidates.front();
+                            detail = best.set + " " + poniaident::to_string(best.confidence);
+                        }
+                        std::printf("%-12s %-14s %-24s %s %s\n", how.c_str(), core.empty() ? "-" : core.c_str(),
+                                    collection.name.c_str(), rel.c_str(), detail.c_str());
+                    }
+                    first = false;
+                }
+            }
+        }
+    }
+    if (json) {
+        std::printf("],\"summary\":{\"declared\":%zu,\"dat\":%zu,\"missing\":%zu,\"unsupported\":%zu}}\n",
+                    declared_only, from_dat, missing, unsupported);
+    } else {
+        std::printf("\n%zu taken from the declaration, %zu identified by dat, %zu files missing, %zu not checked (not a zip)\n",
+                    declared_only, from_dat, missing, unsupported);
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -349,7 +539,7 @@ int main(int argc, char** argv) {
         std::printf("poniaident %s\n", kVersion);
         return 0;
     }
-    if (command != "scan" && command != "identify" && command != "pack") {
+    if (command != "scan" && command != "identify" && command != "pack" && command != "survey" && command != "plan") {
         std::fprintf(stderr, "unknown command: %s\n\n", command.c_str());
         print_usage();
         return 2;
@@ -417,6 +607,14 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (command == "survey") {
+        if (target.empty()) {
+            std::fprintf(stderr, "survey needs a folder\n");
+            return 2;
+        }
+        return run_survey(target, json);
+    }
+
     if (command == "pack") {
         if (target.empty() || dat_paths.empty()) {
             std::fprintf(stderr, "pack needs an output file and at least one --dat\n\n");
@@ -472,6 +670,8 @@ int main(int argc, char** argv) {
 
     std::vector<poniaident::Identification> results;
     std::vector<std::string> errors;
+
+    if (command == "plan") return run_plan(target, identifier, json);
 
     if (command == "identify") {
         poniaident::Identification identification;
