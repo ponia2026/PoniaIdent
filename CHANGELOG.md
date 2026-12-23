@@ -6,6 +6,8 @@
 - The shipped arcade pack no longer contains FBNeo data: it is built from MAME 0.289's own list plus the MAME 2010
   and MAME 2003-Plus lists (65,228 sets, 17.6 MB). Against the 291 Pegasus games and 116 EmuELEC archives we measured,
   recognition is 94.2% and 95.7% (96.6% and 84.5% with FBNeo data). FBNeo's dat can still be loaded by a user.
+- Library entry points `survey_collection` and `plan_collection` (`poniaident/collection.h`), the same ones behind the
+  `survey <root>` and `plan <pegasus-root>` commands.
 - `survey <root>` and the `layout` API: tells a Pegasus collection (`metadata.pegasus.txt`, the core is declared per
   game) from an EmuELEC one (`gamelist.xml`, no core declared) from a bare pile of roms, classifies first-level
   folders (bios and other infrastructure, arcade systems and the dat family they imply, `arcade` as "no hint",

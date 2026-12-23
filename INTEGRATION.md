@@ -31,13 +31,13 @@ core.
 
 ### A. Library (recommended)
 
-No dependencies, C++17. Pin a tag; do not copy sources:
+No dependencies, C++17. Pin a tag (a commit hash until the first tag exists); do not copy sources:
 
 ```cmake
 include(FetchContent)
 FetchContent_Declare(poniaident
   GIT_REPOSITORY https://github.com/ponia2026/PoniaIdent.git
-  GIT_TAG        v1.0.0-rc1
+  GIT_TAG        <a released tag, or a commit hash until the first release>
   SOURCE_SUBDIR  prototype)
 FetchContent_MakeAvailable(poniaident)
 target_link_libraries(poniaemu PRIVATE poniaident)   # headers: <poniaident/identify.h> ...
@@ -69,6 +69,48 @@ ident.scan_tree(root, all, errors,
 Threading: build and load on one thread, then `identify` / `scan_folder` / `scan_tree` are `const` and only read, so
 they can run on a worker thread. Do not call `load_*` / `set_*` while a scan runs. Run it off the UI thread: a folder of
 about 2,800 archives took 9 seconds in our test.
+
+### Asking about a whole collection
+
+When the user points the front end at a ROM root, ask two questions before scanning archives
+(`#include <poniaident/collection.h>`):
+
+```cpp
+poniaident::Survey s; std::string err;
+poniaident::survey_collection(root, s, err);
+// s.layout: Layout::pegasus | emuelec | bare   (file fingerprints; Pegasus wins when both exist)
+// s.folders: each first-level folder with FolderKind (infrastructure | arcade_dat | arcade_open |
+//            other_system | unknown), a normalized system key and, for arcade_dat, the dat family
+// s.pegasus: metadata files, games, games that declare a core, and a per-core count
+
+if (s.layout == poniaident::Layout::pegasus) {
+    poniaident::PlanSummary sum;
+    poniaident::plan_collection(root, ident, [&](const poniaident::PlanEntry& e) {
+        // e.how: declared | dat | missing | unsupported;  e.core: the core to try first
+        // e.identified -> e.identification has the full answer (sets, confidence, ordered cores)
+        return !cancelled; }, sum, err);
+} else {
+    ident.scan_tree(root, ...);   // EmuELEC and bare folders: no core is declared, the answer pack decides
+}
+```
+
+How each case is answered:
+
+| Collection | Where the core comes from | Dat used |
+|---|---|---|
+| Pegasus game declaring `fbneo` / `fba` / `fbalpha` | its own declaration, trusted | no |
+| Pegasus game declaring a MAME core, or nothing | the answer pack | yes |
+| Pegasus game declaring any other core | its declaration, only reported | no |
+| EmuELEC (`gamelist.xml` has no core field) | the answer pack; the folder name only picks the system | yes |
+| Bare folder | the answer pack | yes |
+
+A game's own `launch` wins over its collection's. `arcade` folders say nothing about the core. `bios`, `bezels`,
+`downloads` and the like are `infrastructure`: never scan them as a system. Folder names are weak hints: `sgfx` and
+`supergrafx` are one system, `nesh` is a variant of `nes`.
+
+Not done yet: playlist-count completeness for declared FBNeo games, 7z archives (reported as `unsupported`), and
+`(collection, relative path)` as the identity of a game (`PlanEntry` carries both fields, so the front end can key on
+them today).
 
 ### B. Process
 
