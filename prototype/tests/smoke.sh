@@ -641,6 +641,9 @@ write_zip("mrg", merged)                       # the parent's files plus its clo
 unrelated = dict(pa)
 unrelated.update(stray)
 write_zip("mrg2", unrelated)                   # same, but the extra file is a device's, not a clone's
+padded = dict(merged)
+padded.update(other)
+write_zip("mrgx", padded)                      # a complete set plus a stranger's file, under a name that is no set
 write_zip("lone", other)
 PY
 
@@ -667,6 +670,12 @@ assert mrg["confidence"] == "certain", mrg
 # An extra file that belongs to nothing in the family is not explained away.
 mrg2 = by_name["mrg2.zip"]["candidates"][0]
 assert mrg2["merged"] is False, mrg2
+
+# Complete content under a name that is not the set's: never promoted to certain, never merged.
+mrgx = by_name["mrgx.zip"]
+for candidate in mrgx["candidates"]:
+    assert candidate["merged"] is False, candidate
+    assert candidate["confidence"] != "certain", candidate
 print("listxml and merged pack checks passed")
 PY
 

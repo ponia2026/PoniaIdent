@@ -88,19 +88,6 @@ std::string owning_set_name(const SetDef& set, const DatIndex& index, const std:
     return set.name;
 }
 
-bool provider_is_bios(const SetDef& set, const DatIndex& index, const std::string& rom) {
-    const SetDef* walk = &set;
-    for (int depth = 0; depth < kAncestorDepth && walk; ++depth) {
-        const std::string next = !walk->parent.empty() ? walk->parent : walk->romof;
-        if (next.empty()) break;
-        const SetDef* ancestor = index.find(next);
-        if (!ancestor) break;
-        if (set_defines_rom(*ancestor, rom)) return ancestor->is_bios;
-        walk = ancestor;
-    }
-    return false;
-}
-
 void note_missing(Candidate& candidate, const std::string& owner, bool bios) {
     for (Candidate::MissingGroup& group : candidate.needs) {
         if (group.set == owner) {

@@ -13,8 +13,9 @@ Ships no emulator cores, no ROMs and no romset metadata. It is not part of the P
 
 ## Status
 
-Early release (0.x). The engine and the command line tool work; the interface and the JSON output may still change.
-Design notes live in `docs/` on the author's machine and are deliberately not tracked in this repository.
+1.0.0 release candidate 1. The engine and the command line tool are feature complete for zip archives; the JSON output
+may still change before 1.0.0. See `CHANGELOG.md` for what is in and what is not. Design notes live in `docs/` on the
+author's machine and are deliberately not tracked in this repository.
 
 ## Build and use
 

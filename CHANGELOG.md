@@ -1,0 +1,21 @@
+# Changelog
+
+## 1.0.0-rc1
+
+First release candidate.
+
+- Identifies zip archives by the CRC32 + size of every file inside (only the zip directory is read, nothing is
+  unpacked), against one or more MAME / FBNeo style xml dats.
+- Answers per archive: which set it is, how sure (certain / probable / weak / unknown), what is missing and which zip
+  holds it, and which emulator core to run, as an ordered list of up to three cores with blind fallbacks marked.
+- Understands the shapes real collections come in: split romsets with parent and bios zips in the same folder, diff
+  packages without their parent, merged packs, revisions of a set (translations and patches), renamed copies, and bios
+  or device zips.
+- Never reports an archive as a different game: a name no dat describes only gets the closest set as a weak hint.
+- Reads the dat's own rating (good / imperfect / preliminary) and known-bad dumps, and ranks a core that rates a set
+  "preliminary" behind any other core that takes it.
+- Reads MAME's own `-listxml` output (about 50,000 machines) in under two seconds with no more than about 400 MB.
+- Ships no dat, ROM or emulator core; see `NOTICE.md` and the "Getting the dats" section of the README.
+
+Known limits: only zip archives (no 7z yet); identification is only as good as the dat you give it, and a dat has to
+fit the ROM version; "complete" means the files match the dat, not that a core was run on them.
