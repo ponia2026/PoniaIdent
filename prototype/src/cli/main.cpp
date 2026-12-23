@@ -23,7 +23,9 @@ void print_usage() {
         "  --dat <file>  MAME or FBNeo style xml dat to match against (required,\n"
         "                may be repeated: earlier dats win ties)\n"
         "  --json        machine readable output for other programs\n"
-        "  --all         list every archive, including ones with no match\n",
+        "  --all         list every archive, including ones with no match\n"
+        "  --system <s>  which dat family this folder is (mame, fbneo), so two dats\n"
+        "                that describe the same romset do not fight over it\n",
         kVersion);
 }
 
@@ -77,7 +79,9 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         "\"confidence\":\"%s\",\"score\":%.4f,\"completeness\":%.4f,\"purity\":%.4f,"
         "\"name_match\":%s,\"bios\":%s,\"matched\":%zu,\"identifying\":%zu,"
         "\"expected\":%zu,\"inherited\":%zu,\"inherited_from\":%s,"
-        "\"missing\":%s,\"needs\":%s}",
+        "\"missing\":%s,\"needs\":%s,\"split_package\":%s,\"needs_parent\":\"%s\","
+        "\"relation_only\":%s,\"dat\":\"%s\",\"alias\":%s,\"alias_exact\":%s,"
+        "\"wrong_system\":%s}",
         json_escape(candidate.set).c_str(), json_escape(candidate.system).c_str(),
         json_escape(candidate.core).c_str(), json_escape(candidate.core_reason).c_str(),
         poniaident::to_string(candidate.confidence), candidate.score, candidate.completeness,
@@ -85,7 +89,12 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         candidate.bios ? "true" : "false", candidate.matched, candidate.identifying,
         candidate.expected, candidate.inherited,
         json_array(candidate.inherited_from).c_str(),
-        json_array(candidate.missing).c_str(), json_needs(candidate.needs).c_str());
+        json_array(candidate.missing).c_str(), json_needs(candidate.needs).c_str(),
+        candidate.split_package ? "true" : "false",
+        json_escape(candidate.needs_parent).c_str(),
+        candidate.relation_only ? "true" : "false", json_escape(candidate.dat).c_str(),
+        candidate.alias ? "true" : "false", candidate.alias_exact ? "true" : "false",
+        candidate.wrong_system ? "true" : "false");
 }
 
 std::string json_core_choice(const poniaident::CoreChoice& choice) {
@@ -194,6 +203,26 @@ void print_human(const std::vector<poniaident::Identification>& results, bool sh
             detail += "]";
         }
         if (best.bios) detail += "  (bios)";
+        if (best.split_package) {
+            detail += "  (diff pack " + std::to_string(best.matched) + "/" +
+                      std::to_string(best.expected) + ")";
+        }
+        if (!best.needs_parent.empty()) {
+            // The parent zip is what turns a diff package into a runnable romset.
+            for (const poniaident::Candidate::MissingGroup& group : best.needs) {
+                if (group.set != best.needs_parent) continue;
+                detail += "  needs " + group.set + ".zip:" + std::to_string(group.count);
+            }
+        }
+        if (best.relation_only) detail += "  (name relation only, nothing verified)";
+        if (best.alias && best.alias_exact) detail += "  (renamed copy, content identical)";
+        if (best.alias && !best.alias_exact) {
+            const std::string base = short_name(result.path);
+            const std::size_t dot = base.find_last_of('.');
+            detail += "  (no dat has " + (dot == std::string::npos ? base : base.substr(0, dot)) +
+                      "; closest is this)";
+        }
+        if (best.wrong_system) detail += "  (belongs to the other system)";
         if (best.inherited > 0) detail += "  (+" + std::to_string(best.inherited) + " from parent/bios)";
         if (!best.missing.empty()) {
             detail += "  (-" + std::to_string(best.missing.size()) + "/" +
@@ -202,7 +231,8 @@ void print_human(const std::vector<poniaident::Identification>& results, bool sh
             // something the user can act on, "-21/24" is not.
             for (const poniaident::Candidate::MissingGroup& group : best.needs) {
                 if (group.set == best.set) continue;
-                detail += "  needs " + group.set + ".zip:" + std::to_string(group.count);
+                detail += "  needs " + group.set + ".zip";
+                if (group.count > 0) detail += ":" + std::to_string(group.count);
                 if (group.bios) detail += " (bios)";
             }
         }
@@ -243,6 +273,7 @@ int main(int argc, char** argv) {
     }
 
     std::string target;
+    std::string system;
     std::vector<std::string> dat_paths;
     bool json = false;
     bool show_all = false;
@@ -267,6 +298,16 @@ int main(int argc, char** argv) {
             }
         } else if (arg == "--json") {
             json = true;
+        } else if (arg == "--system") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "--system needs a name\n");
+                return 2;
+            }
+            system = argv[++i];
+            if (system != "mame" && system != "fbneo") {
+                std::fprintf(stderr, "unknown system: %s (mame, fbneo)\n", system.c_str());
+                return 2;
+            }
         } else if (arg == "--all") {
             show_all = true;
         } else if (arg.rfind("--", 0) == 0) {
@@ -288,6 +329,7 @@ int main(int argc, char** argv) {
 
     poniaident::Identifier identifier;
     identifier.set_target(build_target);
+    if (!system.empty()) identifier.set_system(system);
     std::string err;
     for (const std::string& dat_path : dat_paths) {
         if (!identifier.load_dat(dat_path, err)) {

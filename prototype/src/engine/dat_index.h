@@ -31,6 +31,22 @@ public:
         return it == by_name_.end() ? nullptr : &sets_[it->second];
     }
 
+    // A romset that exists only to describe hardware (a driver set such as konamigx or pgm):
+    // dozens of games borrow its roms through romof and nothing clones it. It can name the
+    // hardware behind an archive, never the game, so it must never become the answer.
+    bool is_hardware_set(const std::string& name) const;
+
+    // The files a split romset has to carry itself: its rom list minus everything its clone
+    // parent and bios already provide. Empty for a set with nothing to diff against.
+    const std::vector<std::uint64_t>& own_keys(std::size_t set) const;
+
+    // A set whose own files cover the whole archive: a diff package, not a partial game.
+    struct SplitHit {
+        std::uint32_t set = 0;
+        std::size_t matched = 0;
+    };
+    std::vector<SplitHit> split_match(const ZipArchive& archive) const;
+
     // One archive entry can complete several sets, so a hit is per set, not per entry.
     struct Hit {
         std::uint32_t set = 0;
@@ -43,12 +59,22 @@ public:
     std::vector<Hit> match(const ZipArchive& archive) const;
 
 private:
+    void build_split_index();
+
     std::vector<SetDef> sets_;
     std::unordered_map<std::uint64_t, std::vector<std::pair<std::uint32_t, std::uint32_t>>> by_key_;
     std::unordered_map<std::string, std::uint32_t> by_name_;
     // How many sets reference a given file. A bios rom can be referenced by hundreds of
     // sets, so matching it says nothing about which game the archive is.
     std::unordered_map<std::uint64_t, std::uint32_t> key_set_count_;
+
+    // How many sets borrow a set through romof, and how many are its clones. A hardware set is
+    // borrowed by many and cloned by none.
+    std::unordered_map<std::string, std::uint32_t> romof_refs_;
+    std::unordered_map<std::string, std::uint32_t> clone_refs_;
+
+    std::vector<std::vector<std::uint64_t>> own_keys_;
+    std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> own_by_key_;
 };
 
 }  // namespace poniaident

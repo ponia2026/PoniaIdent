@@ -165,6 +165,12 @@ std::string core_from_dat_path(const std::string& dat_path) {
     return stem;
 }
 
+std::string dat_family(const std::string& dat_core) {
+    if (dat_core.rfind("mame", 0) == 0) return "mame";
+    if (dat_core == "fbneo" || dat_core.rfind("fba", 0) == 0) return "fbneo";
+    return dat_core;
+}
+
 std::string system_from_driver(const std::string& sourcefile) {
     const std::string driver = driver_stem(sourcefile);
     if (driver.empty()) return "";

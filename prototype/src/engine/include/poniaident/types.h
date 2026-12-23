@@ -58,6 +58,27 @@ struct Candidate {
     Confidence confidence = Confidence::unknown;
     bool name_match = false;    // set name equals the archive name
     bool bios = false;          // the match is a bios, so the archive is not a game
+
+    // A split romset ships only the files that differ from its parent; the rest lives in the
+    // parent zip. Those diff files exist under no other set name, so matching all of them
+    // identifies the set, but it cannot run until the parent zip sits next to it.
+    bool split_package = false;
+    std::string needs_parent;  // parent set whose zip is missing, empty when it is there
+
+    // No single file of the archive is known to any dat; the set name is only a relation
+    // ("this is probably a hack of X"). Never an identification, never given a core.
+    bool relation_only = false;
+
+    // The archive is named after something no dat describes, so the set name here is only the
+    // closest thing in the dat, not the answer. alias_exact means the content is byte for byte
+    // that set (a renamed copy) and can run; otherwise the archive is a different game that
+    // happens to share files, and it is held at weak with no core.
+    bool alias = false;
+    bool alias_exact = false;
+    std::string dat;  // the dat this candidate came from (its core name)
+
+    // The collection says this folder is MAME, but the set is only in an FBNeo dat.
+    bool wrong_system = false;
     std::size_t matched = 0;
     std::size_t inherited = 0;            // roms borrowed from a parent or bios zip
     std::vector<std::string> inherited_from;  // the zips that supplied them
@@ -88,6 +109,9 @@ struct CoreOption {
     bool certain = false;         // the candidate itself is a certain match
     bool available = false;       // the front end can provide this core at all
     bool first_download = false;  // non-commercial license: first download only
+    bool needs_parent = false;    // a split package: the parent zip is still missing
+    bool renamed = false;         // the same content under a file name no dat uses
+    bool wrong_system = false;    // the set belongs to another dat family than the folder's
 };
 
 // The answer to "which .so do I run", and what it rests on.

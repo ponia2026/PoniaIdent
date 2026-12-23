@@ -50,6 +50,12 @@ public:
     // and passes the result; the engine never guesses a core out of thin air.
     void set_collection_context(const std::string& core, std::size_t matched, std::size_t total);
 
+    // Which dat family this folder belongs to ("mame", "fbneo"), taken from the platform
+    // folder the front end already knows. Two dats can describe the same romset equally well,
+    // and without this the engine picks one by load order - the collection says which one.
+    // Empty means no restriction.
+    void set_system(const std::string& system);
+
     // Identifies one archive. Returns false and fills err when the archive cannot be read.
     // The parent and bios zips next to the archive are consulted, because a split romset is
     // only complete together with them.

@@ -19,6 +19,11 @@ struct CoreSuggestion {
 // MAME romset and an FBNeo romset of the same game are not interchangeable.
 std::string core_from_dat_path(const std::string& dat_path);
 
+// The platform family a dat core belongs to: mame2010 / mame2003_plus / mamearcade -> "mame",
+// fbneo -> "fbneo". This is the same grouping the front end's platform folders use, and it is
+// what lets a scan be told "this folder is MAME" instead of letting load order decide.
+std::string dat_family(const std::string& dat_core);
+
 // Hardware family for a MAME sourcefile ("cps2.c" -> "cps2"). When the driver is not in
 // the table the driver stem itself is returned, which is still a true statement.
 // Empty only when no driver is known at all.

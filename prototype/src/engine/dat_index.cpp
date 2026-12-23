@@ -3,6 +3,7 @@
 #include "dat_index.h"
 
 #include <unordered_map>
+#include <unordered_set>
 
 namespace poniaident {
 namespace {
@@ -25,6 +26,10 @@ void DatIndex::build(const std::vector<SetDef>& sets) {
     by_key_.clear();
     by_name_.clear();
     key_set_count_.clear();
+    romof_refs_.clear();
+    clone_refs_.clear();
+    own_keys_.clear();
+    own_by_key_.clear();
     by_name_.reserve(sets_.size());
     for (std::uint32_t s = 0; s < sets_.size(); ++s) by_name_.emplace(sets_[s].name, s);
 
@@ -57,6 +62,48 @@ void DatIndex::build(const std::vector<SetDef>& sets) {
             }
         }
     }
+
+    build_split_index();
+}
+
+bool DatIndex::is_hardware_set(const std::string& name) const {
+    const auto borrowed = romof_refs_.find(name);
+    if (borrowed == romof_refs_.end() || borrowed->second < 8) return false;
+    const auto clones = clone_refs_.find(name);
+    return clones == clone_refs_.end() || clones->second == 0;
+}
+
+const std::vector<std::uint64_t>& DatIndex::own_keys(std::size_t set) const {
+    static const std::vector<std::uint64_t> empty;
+    return set < own_keys_.size() ? own_keys_[set] : empty;
+}
+
+std::vector<DatIndex::SplitHit> DatIndex::split_match(const ZipArchive& archive) const {
+    std::unordered_map<std::uint32_t, std::size_t> counts;
+    for (const ZipEntry& entry : archive.entries) {
+        if (entry.size == 0 || entry.size >= kMaxIndexedSize) continue;
+        const auto it = own_by_key_.find(make_key(entry.size, entry.crc));
+        if (it == own_by_key_.end()) continue;
+        for (const std::uint32_t set : it->second) ++counts[set];
+    }
+
+    // Every entry has to be one of that set's own files. One stranger in the zip means it is
+    // not that set's diff package, so it is dropped rather than scored down.
+    std::size_t usable = 0;
+    for (const ZipEntry& entry : archive.entries) {
+        if (entry.size != 0 && entry.size < kMaxIndexedSize) ++usable;
+    }
+    if (usable == 0) return {};
+
+    std::vector<SplitHit> out;
+    for (const auto& pair : counts) {
+        if (pair.second != usable) continue;
+        SplitHit hit;
+        hit.set = pair.first;
+        hit.matched = pair.second;
+        out.push_back(hit);
+    }
+    return out;
 }
 
 std::vector<DatIndex::Hit> DatIndex::match(const ZipArchive& archive) const {
@@ -109,6 +156,53 @@ std::vector<DatIndex::Hit> DatIndex::match(const ZipArchive& archive) const {
     out.reserve(hits.size());
     for (auto& pair : hits) out.push_back(std::move(pair.second));
     return out;
+}
+
+void DatIndex::build_split_index() {
+    // Reference counts first: a set borrowed through romof by many games, and cloned by none,
+    // is the hardware they share.
+    romof_refs_.clear();
+    clone_refs_.clear();
+    for (const SetDef& set : sets_) {
+        if (!set.parent.empty()) ++clone_refs_[set.parent];
+        if (!set.romof.empty()) ++romof_refs_[set.romof];
+    }
+
+    own_keys_.assign(sets_.size(), {});
+    own_by_key_.clear();
+    for (std::uint32_t s = 0; s < sets_.size(); ++s) {
+        const SetDef& set = sets_[s];
+        if (set.roms.empty() || set.is_bios) continue;
+        if (set.parent.empty() && set.romof.empty()) continue;
+
+        // What the ancestors already provide is not this set's own file.
+        std::unordered_set<std::uint64_t> inherited;
+        const SetDef* current = &set;
+        for (int depth = 0; depth < 4 && current; ++depth) {
+            const std::string next = !current->parent.empty() ? current->parent : current->romof;
+            if (next.empty() || next == set.name) break;
+            const SetDef* ancestor = find(next);
+            if (!ancestor) break;
+            for (const RomDef& rom : ancestor->roms) {
+                if (rom.has_crc && rom.size > 0 && rom.size < kMaxIndexedSize) {
+                    inherited.insert(make_key(rom.size, rom.crc));
+                }
+            }
+            current = ancestor;
+        }
+
+        std::unordered_set<std::uint64_t> seen;
+        std::vector<std::uint64_t> own;
+        own.reserve(set.roms.size());
+        for (const RomDef& rom : set.roms) {
+            if (!rom.has_crc || rom.size == 0 || rom.size >= kMaxIndexedSize) continue;
+            const std::uint64_t key = make_key(rom.size, rom.crc);
+            if (inherited.count(key) || !seen.insert(key).second) continue;
+            own.push_back(key);
+            own_by_key_[key].push_back(s);
+        }
+        own_keys_[s] = std::move(own);
+    }
 }
 
 }  // namespace poniaident

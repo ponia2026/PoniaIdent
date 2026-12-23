@@ -275,6 +275,192 @@ assert unknown["verified"] is False, unknown
 print("core choice checks passed")
 PY
 
+echo "--- split packages ---"
+python3 - "$WORK/split" <<'PY'
+import os
+import sys
+import zipfile
+import zlib
+
+work = sys.argv[1]
+roms = os.path.join(work, "roms")
+os.makedirs(roms, exist_ok=True)
+
+r1 = b"base-one"
+r2 = b"base-two"
+r3 = b"clone-only"
+
+def write_zip(folder, name, files):
+    with zipfile.ZipFile(os.path.join(folder, name + ".zip"), "w", zipfile.ZIP_STORED) as arc:
+        for rom, data in files.items():
+            arc.writestr(rom, data)
+
+def rom_xml(rom, data):
+    return '    <rom name="%s" size="%d" crc="%08x"/>' % (
+        rom, len(data), zlib.crc32(data) & 0xFFFFFFFF)
+
+# basej is a clone of base. Its own rom list repeats base's roms (as a MAME dat does) but only
+# r3 differs, so a split zip ships r3 alone.
+with open(os.path.join(work, "split.dat"), "w", encoding="utf-8") as handle:
+    handle.write("\n".join([
+        '<?xml version="1.0"?>', "<datafile>",
+        '  <game name="base">', rom_xml("r1.bin", r1), rom_xml("r2.bin", r2), "  </game>",
+        '  <game name="basej" cloneof="base" romof="base">',
+        rom_xml("r1.bin", r1), rom_xml("r3.bin", r3), "  </game>",
+        "</datafile>", ""]))
+
+write_zip(roms, "basej", {"r3.bin": r3})
+PY
+
+"$BIN" scan "$WORK/split/roms" --dat "$WORK/split/split.dat" --all --json > "$WORK/split.json" 2>/dev/null
+python3 - "$WORK/split.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    report = json.load(handle)
+best = report["archives"][0]["candidates"][0]
+assert best["set"] == "basej", best
+assert best["split_package"] is True, best
+assert best["needs_parent"] == "base", best
+assert best["confidence"] == "certain", best
+choice = report["archives"][0]["core_choice"]
+assert choice["verified"] is False, choice   # it cannot run until the parent zip is there
+print("split package identified, parent missing")
+PY
+
+python3 - "$WORK/split/roms" <<'PY'
+import os
+import sys
+import zipfile
+
+folder = sys.argv[1]
+with zipfile.ZipFile(os.path.join(folder, "base.zip"), "w", zipfile.ZIP_STORED) as arc:
+    arc.writestr("r1.bin", b"base-one")
+    arc.writestr("r2.bin", b"base-two")
+PY
+
+"$BIN" scan "$WORK/split/roms" --dat "$WORK/split/split.dat" --all --json > "$WORK/split2.json" 2>/dev/null
+python3 - "$WORK/split2.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    report = json.load(handle)
+by_name = {archive["path"].rsplit("/", 1)[-1]: archive for archive in report["archives"]}
+best = by_name["basej.zip"]["candidates"][0]
+assert best["set"] == "basej", best
+assert best["completeness"] >= 0.999, best
+assert best["split_package"] is False, best   # with the parent here it is a normal complete set
+assert by_name["basej.zip"]["core_choice"]["verified"] is True, by_name["basej.zip"]["core_choice"]
+print("split package complete once the parent zip is present")
+PY
+
+echo "--- name relation ---"
+"$BIN" identify "$WORK/roms/stranger.zip" "${DATS[@]}" --json > "$WORK/stranger.json" 2>/dev/null || true
+python3 - "$WORK/stranger.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    report = json.load(handle)
+archive = report["archives"][0]
+# stranger shares no file with any set, so there is no relation to report either: the name
+# has to be a real dat set for the relation rule to fire.
+for candidate in archive["candidates"]:
+    assert candidate["relation_only"] is False, candidate
+print("no relation invented out of thin air")
+PY
+
+echo "--- bios, alias, system ---"
+python3 - "$WORK/pick" <<'PY'
+import os
+import sys
+import zipfile
+import zlib
+
+work = sys.argv[1]
+roms = os.path.join(work, "roms")
+os.makedirs(roms, exist_ok=True)
+
+hw = b"hw-rom"
+k1 = b"k-one"
+k2 = b"k-two"
+k3 = b"k-three"
+
+def rom_xml(rom, data):
+    return '    <rom name="%s" size="%d" crc="%08x"/>' % (
+        rom, len(data), zlib.crc32(data) & 0xFFFFFFFF)
+
+def write_zip(name, files):
+    with zipfile.ZipFile(os.path.join(roms, name + ".zip"), "w", zipfile.ZIP_STORED) as arc:
+        for rom, data in files.items():
+            arc.writestr(rom, data)
+
+# A bios borrowed through romof by many games is what the engine calls a hardware set; it has
+# to stay identifiable as the bios, because that is the zip the user must not throw away.
+lines = ['<?xml version="1.0"?>', "<datafile>",
+         '  <game name="hw1" isbios="yes">', rom_xml("hw.bin", hw), "  </game>"]
+for i in range(9):
+    lines += ['  <game name="g%02d" romof="hw1">' % i,
+              rom_xml("g%02d.bin" % i, ("game-%d" % i).encode()), "  </game>"]
+lines += ['  <game name="kw">', rom_xml("k1.bin", k1), rom_xml("k2.bin", k2),
+          "  </game>", "</datafile>", ""]
+with open(os.path.join(work, "mame2010.xml"), "w", encoding="utf-8") as handle:
+    handle.write("\n".join(lines))
+
+# The same set under the other dat family, with one file spelled differently.
+lines = ['<?xml version="1.0"?>', "<datafile>", '  <game name="kw">',
+         rom_xml("k1.bin", k1), rom_xml("k3.bin", k3), "  </game>", "</datafile>", ""]
+with open(os.path.join(work, "fbneo.dat"), "w", encoding="utf-8") as handle:
+    handle.write("\n".join(lines))
+
+write_zip("hw1", {"hw.bin": hw})
+# Named after nothing any dat describes, but byte for byte the MAME set kw.
+write_zip("notindat", {"k1.bin": k1, "k2.bin": k2})
+# The FBNeo flavour of kw, so --system has something to choose between.
+write_zip("kw", {"k1.bin": k1, "k3.bin": k3})
+PY
+
+"$BIN" identify "$WORK/pick/roms/hw1.zip" --dat "$WORK/pick/mame2010.xml" --json > "$WORK/pick/hw.json" 2>/dev/null
+python3 - "$WORK/pick/hw.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    best = json.load(handle)["archives"][0]["candidates"][0]
+assert best["set"] == "hw1", best
+assert best["bios"] is True, best   # borrowed by nine games, still a bios
+print("bios identified, not skipped as hardware")
+PY
+
+"$BIN" identify "$WORK/pick/roms/notindat.zip" --dat "$WORK/pick/mame2010.xml" --dat "$WORK/pick/fbneo.dat" --json > "$WORK/pick/alias.json" 2>/dev/null
+python3 - "$WORK/pick/alias.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    best = json.load(handle)["archives"][0]["candidates"][0]
+assert best["alias"] is True, best
+assert best["alias_exact"] is True, best
+assert best["set"] == "kw", best
+assert best["confidence"] == "certain", best   # identical content under another name
+print("renamed copy flagged, still runnable")
+PY
+
+"$BIN" scan "$WORK/pick/roms" --dat "$WORK/pick/mame2010.xml" --dat "$WORK/pick/fbneo.dat" --system fbneo --json > "$WORK/pick/sys.json" 2>/dev/null
+python3 - "$WORK/pick/sys.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    report = json.load(handle)
+row = [a for a in report["archives"] if a["path"].endswith("kw.zip")][0]
+assert row["core_choice"]["core"] == "fbneo", row["core_choice"]
+assert row["candidates"][0]["completeness"] > 0.999, row["candidates"][0]
+print("--system follows the folder, not the load order")
+PY
+
 echo "--- broken input ---"
 printf 'this is not a zip' > "$WORK/roms/broken.zip"
 if "$BIN" identify "$WORK/roms/broken.zip" "${DATS[@]}" > /dev/null 2>&1; then

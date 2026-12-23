@@ -166,6 +166,7 @@ struct Identifier::Impl {
     std::string hint_core;
     std::size_t hint_matched = 0;
     std::size_t hint_total = 0;
+    std::string system_filter;
     struct Loaded {
         std::unique_ptr<DatIndex> index;
         std::string core;
@@ -218,8 +219,9 @@ void Identifier::set_collection_context(const std::string& core, std::size_t mat
     impl_->hint_total = total;
 }
 
-Identifier::~Identifier() { delete impl_; }
+void Identifier::set_system(const std::string& system) { impl_->system_filter = system; }
 
+Identifier::~Identifier() { delete impl_; }
 bool Identifier::load_dat(const std::string& path, std::string& err) {
     std::vector<SetDef> sets;
     if (!read_dat(path, sets, err)) return false;
@@ -267,6 +269,19 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
 
     const std::string stem = file_stem(archive_path);
 
+    // Does any loaded dat describe a set under this exact name? Checked once, across every dat,
+    // because a hardware zip is often described by one dat while only its borrowers are
+    // described by another. Everything below needs this: it is the difference between "this
+    // zip is a diff package of X" and "this zip is X".
+    bool stem_is_set = false;
+    for (const Impl::Loaded& loaded : impl_->dats) {
+        const SetDef* named = loaded.index->find(stem);
+        if (named && !named->roms.empty()) {
+            stem_is_set = true;
+            break;
+        }
+    }
+
     std::vector<Candidate> candidates;
     for (std::size_t dat_rank = 0; dat_rank < impl_->dats.size(); ++dat_rank) {
         const DatIndex& index = *impl_->dats[dat_rank].index;
@@ -282,6 +297,13 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
             // the set a bios; for a game it means the archive is something else entirely.
             if (hit.identifying == 0 && !set->is_bios) continue;
 
+            // A driver set (konamigx, pgm, naomi) describes the hardware a dozen games share.
+            // When a partial game zip happens to satisfy it, it would otherwise win on score
+            // and answer "this is konamigx", which is not a game at all. A set the dat itself
+            // calls a bios is the exception: the archive may simply be that bios zip, and the
+            // user needs to know it is there and what it is for.
+            if (!set->is_bios && index.is_hardware_set(set->name)) continue;
+
             // The dat may not describe the driver (or spell it the other way); another loaded
             // dat that knows the same set name fills that in. No guessing involved.
             std::string driver = set->sourcefile;
@@ -294,6 +316,7 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
 
             Candidate candidate;
             candidate.set = set->name;
+            candidate.dat = dat_core;
             candidate.matched = hit.matched;
             candidate.identifying = hit.identifying;
             candidate.bios = set->is_bios;
@@ -446,16 +469,47 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
         // same romset is shipped for both). That is a genuine either/or and the user should see
         // it. A dat that only half explains the archive is not an alternative, it is just a
         // different rom list, so it stays dropped.
+        //
+        // The platform folder already says which system this is (MAME, FBNeo). Two dats can
+        // describe the same romset equally well; without that, the load order decides and the
+        // user is told to run a core the collection does not use. So the restriction happens
+        // here, before the best-per-set comparison: otherwise a good MAME match would eliminate
+        // the FBNeo candidate the folder actually asked for.
+        std::vector<Candidate> landing;
+        std::vector<Candidate> matching_system;
+        matching_system.reserve(kept.size());
+        for (Candidate& candidate : kept) {
+            const std::string family = dat_family(candidate.dat);
+            if (impl_->system_filter.empty() || family.empty() || family == impl_->system_filter) {
+                matching_system.push_back(std::move(candidate));
+            } else {
+                landing.push_back(std::move(candidate));
+            }
+        }
+        if (matching_system.empty() && !landing.empty()) {
+            // Nothing in this folder's system fits. Keep the best answer from the other side,
+            // marked so the user is told the romset belongs somewhere else.
+            Candidate& best =
+                *std::max_element(landing.begin(), landing.end(),
+                                  [](const Candidate& a, const Candidate& b) {
+                                      return a.rank_score < b.rank_score;
+                                  });
+            best.wrong_system = true;
+            best.core_reason = "不在 " + impl_->system_filter + " 的 dat；這包是 " +
+                               dat_family(best.dat) + " 的 set";
+            matching_system.push_back(std::move(best));
+        }
+
         std::unordered_map<std::string, double> best_for_set;
-        for (const Candidate& candidate : kept) {
+        for (const Candidate& candidate : matching_system) {
             const auto it = best_for_set.find(candidate.set);
             if (it == best_for_set.end() || candidate.completeness > it->second) {
                 best_for_set[candidate.set] = candidate.completeness;
             }
         }
         std::vector<Candidate> survivors;
-        survivors.reserve(kept.size());
-        for (Candidate& candidate : kept) {
+        survivors.reserve(matching_system.size());
+        for (Candidate& candidate : matching_system) {
             if (candidate.completeness >= best_for_set[candidate.set] - 1e-9) {
                 survivors.push_back(std::move(candidate));
             }
@@ -463,13 +517,156 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
         candidates = std::move(survivors);
     }
 
+    // A split romset's zip holds only the files that differ from its parent; those files exist
+    // under no other set name, so all of them matching identifies the set even though the
+    // parent zip is not in the folder yet. That is what turns "合金弹头3 加強版, 2/52, weak"
+    // into "matching, parent mslug3.zip missing".
+    const bool answered = std::any_of(candidates.begin(), candidates.end(), [](const Candidate& c) {
+        return !c.bios &&
+               (c.confidence == Confidence::certain || c.confidence == Confidence::probable);
+    });
+    if (!answered) {
+        for (std::size_t dat_rank = 0; dat_rank < impl_->dats.size(); ++dat_rank) {
+            const DatIndex& index = *impl_->dats[dat_rank].index;
+            const std::string& dat_core = impl_->dats[dat_rank].core;
+
+            for (const DatIndex::SplitHit& hit : index.split_match(archive)) {
+                const SetDef* set = index.set_at(hit.set);
+                if (!set || set->roms.empty()) continue;
+                if (index.is_hardware_set(set->name)) continue;
+                const std::size_t own = index.own_keys(hit.set).size();
+                if (own == 0) continue;
+
+                // The archive being a set in its own right outranks "its files happen to be a
+                // clone's own files". Without this, a parent zip can be reported as one of its
+                // clones, which is exactly backwards.
+                if (stem_is_set && set->name != stem) continue;
+
+                // Half a diff package is not a diff package: the point of this pass is that the
+                // set's own files are all here. Below four fifths, the ordinary path keeps it.
+                if (static_cast<double>(hit.matched) / static_cast<double>(own) < 0.8) continue;
+
+                std::string driver = set->sourcefile;
+                std::string driver_from;
+                if (driver.empty()) {
+                    const Impl::DriverRef ref = impl_->find_driver(*set);
+                    driver = ref.sourcefile;
+                    driver_from = ref.from_core;
+                }
+
+                Candidate candidate;
+                candidate.set = set->name;
+                candidate.dat = dat_core;
+                candidate.split_package = true;
+                candidate.name_match = set->name == stem;
+                candidate.matched = hit.matched;
+                candidate.identifying = hit.matched;
+                candidate.expected = own;
+                candidate.completeness = hit.matched >= own
+                                             ? 1.0
+                                             : static_cast<double>(hit.matched) /
+                                                   static_cast<double>(own);
+                candidate.purity = 1.0;
+                candidate.score = score_of(candidate.completeness, candidate.purity);
+                candidate.rank_score = candidate.score +
+                                       (candidate.name_match ? kNameMatchBonus : 0.0) -
+                                       kDatOrderBonus * static_cast<double>(dat_rank);
+                candidate.confidence = candidate.completeness >= 1.0 - 1e-9
+                                           ? Confidence::certain
+                                           : confidence_of(candidate.score,
+                                                           candidate.completeness);
+
+                const std::string parent = !set->parent.empty() ? set->parent : set->romof;
+                if (!parent.empty()) {
+                    const SetDef* parent_set = index.find(parent);
+                    // A bios is not a parent: the game is a normal set whose bios zip is not
+                    // here, and the ordinary path already reports that as a missing bios.
+                    if (parent_set && parent_set->is_bios) continue;
+                    candidate.needs_parent = parent;
+                    Candidate::MissingGroup group;
+                    group.set = parent;
+                    group.count = parent_set ? parent_set->roms.size() : 0;
+                    candidate.needs.push_back(group);
+                }
+
+                const CoreSuggestion suggestion = suggest_core(driver, driver_from, dat_core);
+                candidate.system = suggestion.system;
+                candidate.core = suggestion.core;
+                candidate.core_reason = suggestion.reason;
+
+                candidates.push_back(std::move(candidate));
+            }
+        }
+    }
+
+    // Still nothing: the archive shares no file with any set, so it is probably a hack of a
+    // game the dats do describe. Name the relation, and say plainly that nothing was verified.
+    const bool any_file_matched = std::any_of(candidates.begin(), candidates.end(),
+                                             [](const Candidate& c) { return c.matched > 0; });
+    if (!any_file_matched) {
+        for (std::size_t cut = 1; cut <= 4 && candidates.empty(); ++cut) {
+            if (stem.size() <= cut + 3) break;
+            const std::string base = stem.substr(0, stem.size() - cut);
+            for (std::size_t dat_rank = 0; dat_rank < impl_->dats.size() && candidates.empty();
+                 ++dat_rank) {
+                const DatIndex& index = *impl_->dats[dat_rank].index;
+                const SetDef* set = index.find(base);
+                if (!set || set->is_bios || set->roms.empty()) continue;
+                if (index.is_hardware_set(set->name)) continue;
+
+                Candidate candidate;
+                candidate.set = set->name;
+                candidate.dat = impl_->dats[dat_rank].core;
+                candidate.relation_only = true;
+                candidate.confidence = Confidence::unknown;
+                candidate.expected = set->roms.size();
+                candidate.core_reason = "no file shared with " + impl_->dats[dat_rank].core +
+                                        " dat; name relation only";
+                candidates.push_back(std::move(candidate));
+            }
+        }
+    }
+
+    // A zip named after something no dat describes is not that set, even when most of its
+    // files match one. A Chinese re-release (a mahjong machine, a hacked fighting game) ships a
+    // whole parent romset with a few files swapped, so it scores high on the parent and would
+    // be reported as a different game - the one thing this tool must not do. Say what is true:
+    // the dat has no such set, and this is the closest thing in it. Only a byte-identical
+    // content under another name keeps its score, because that really does run.
+    if (!stem_is_set) {
+        for (Candidate& candidate : candidates) {
+            if (candidate.name_match || candidate.relation_only || candidate.bios) continue;
+            candidate.alias = true;
+            candidate.alias_exact = candidate.completeness >= 1.0 - 1e-9 &&
+                                    candidate.purity >= 1.0 - 1e-9 &&
+                                    !candidate.split_package;
+            if (candidate.alias_exact) {
+                candidate.core_reason =
+                    "檔名不是 dat 的 set 名；內容與 " + candidate.set + " 完全相同";
+            } else {
+                if (candidate.confidence != Confidence::unknown) {
+                    candidate.confidence = Confidence::weak;
+                }
+                // A different game that shares files is not an answer to "which core": there is
+                // nothing to run here, only something to look at.
+                candidate.core.clear();
+                candidate.core_reason = "dat 沒有 " + stem + "；內容最接近 " + candidate.set +
+                                        "（" + std::to_string(candidate.matched) + "/" +
+                                        std::to_string(candidate.expected) + "）";
+            }
+        }
+    }
+
     // An archive whose own name is the set name, and which holds every file that set needs, is
     // that set. A merged pack named viewpoin.zip carries the parent's files too, which makes the
     // parent score higher on purity alone; the name plus a complete set still settles it.
     auto tier_of = [](const Candidate& candidate) {
         const bool complete = candidate.completeness >= 1.0 - 1e-9;
-        if (complete && candidate.name_match) return 2;
-        return complete ? 1 : 0;
+        int tier = complete && candidate.name_match ? 2 : (complete ? 1 : 0);
+        // A bios the archive is not named after is a note about the hardware, not an answer to
+        // "which game is this": any real game candidate outranks it.
+        if (candidate.bios && !candidate.name_match) tier -= 3;
+        return tier;
     };
 
     std::sort(candidates.begin(), candidates.end(), [&tier_of](const Candidate& a, const Candidate& b) {
@@ -482,14 +679,47 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
         if (a.missing.size() != b.missing.size()) return a.missing.size() < b.missing.size();
         return a.set < b.set;
     });
+    // The archive name is the user's own claim about what the file is. When the searched system
+    // does describe a set by that name, but another set scores better (the MAME and FBNeo rom
+    // lists for one game differ, so a MAME layout barely matches the FBNeo set), answering with
+    // the other set is the one sentence nobody can use: "kof98.zip is really kof98rat". Name
+    // the set the user asked about, report how little of it matches, and say what does match.
+    if (!impl_->system_filter.empty() && candidates.size() > 1 && stem_is_set) {
+        auto named = std::find_if(candidates.begin(), candidates.end(),
+                                  [&stem](const Candidate& c) { return c.set == stem; });
+        if (named != candidates.end() && candidates.front().set != stem && named->matched > 0) {
+            Candidate promoted = std::move(*named);
+            const std::string rival = candidates.front().set;
+            candidates.erase(named);
+            promoted.confidence = Confidence::weak;
+            promoted.core_reason = "檔名是 " + stem + "，但只對上 " +
+                                   std::to_string(promoted.matched) + "/" +
+                                   std::to_string(promoted.expected) +
+                                   " 個檔；這包可能是別的版本（" + rival + " 較吻合）";
+            candidates.insert(candidates.begin(), std::move(promoted));
+        }
+    }
+
     if (candidates.size() > 3) candidates.resize(3);
 
     if (!candidates.empty()) out.dat_core = candidates.front().core;
     out.candidates = std::move(candidates);
     out.core_choice = choose_core(out.candidates, impl_->target);
 
-    // Nothing recognised it, but the collection it sits in says what to try first.
-    if (out.core_choice.core.empty() && !impl_->hint_core.empty() && out.entry_count > 0) {
+    // A bios zip is not a game and is never launched, so naming a core for it only confuses:
+    // the useful statement is "this is the bios dat X describes, keep it".
+    if (out.core_choice.core.empty() && !out.candidates.empty() &&
+        out.candidates.front().bios && !out.candidates.front().dat.empty()) {
+        out.core_choice.core = out.candidates.front().dat;
+        out.core_choice.reason = "bios zip，不是遊戲，不用選核心（其他 romset 會用它）";
+        out.core_choice.note.clear();
+    }
+
+    // Nothing recognised it, but the collection it sits in says what to try first. Only when
+    // there is no answer at all: a candidate that was held back as "closest thing in the dat"
+    // already said why, and adding a core would undo that.
+    if (out.core_choice.core.empty() && !impl_->hint_core.empty() && out.entry_count > 0 &&
+        (out.candidates.empty() || out.candidates.front().relation_only)) {
         out.core_choice.core = impl_->hint_core;
         out.core_choice.inferred = true;
         out.core_choice.reason =
@@ -558,6 +788,12 @@ bool Identifier::scan_folder(const std::string& folder, std::vector<Identificati
         for (Identification& identification : out) {
             if (!identification.core_choice.core.empty()) continue;
             if (identification.entry_count == 0) continue;
+            // Held back as "no dat has this, here is the closest thing": that answer already
+            // says the archive is a different game, so it must not gain a core here.
+            const bool held_back = !identification.candidates.empty() &&
+                                   identification.candidates.front().alias &&
+                                   !identification.candidates.front().alias_exact;
+            if (held_back) continue;
             identification.core_choice.core = dominant;
             identification.core_choice.inferred = true;
             identification.core_choice.reason =

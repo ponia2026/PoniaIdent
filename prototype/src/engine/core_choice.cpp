@@ -117,7 +117,13 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
     CoreChoice choice;
 
     for (const Candidate& candidate : candidates) {
-        // A set name with no matched file behind it is not an answer to "which core".
+        // A set name with no matched file behind it is not an answer to "which core". A name
+        // relation is even weaker than that, so it never gets one.
+        if (candidate.relation_only) continue;
+        // "The dat has no such set, but this is the closest thing in it" is not an answer to
+        // which core: the archive is a different game. A byte-identical copy under another
+        // name is the one exception, because that content really does run.
+        if (candidate.alias && !candidate.alias_exact) continue;
         if (candidate.identifying == 0 || candidate.core.empty()) continue;
 
         // Three candidates from the same dat all name the same .so; the user has one question,
@@ -136,7 +142,13 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
         option.certain = candidate.confidence == Confidence::certain;
         // Certain and complete both mean "this core will take the romset"; a set that is only
         // missing an optional bios revision is still a certain match.
-        option.verified = candidate.completeness >= 1.0 - 1e-9 || option.certain;
+        // A split package matches its own files, but it still needs the parent zip next to it,
+        // so it is not "ready to run" and must not be sold as verified.
+        option.verified = !candidate.split_package &&
+                          (candidate.completeness >= 1.0 - 1e-9 || option.certain);
+        option.needs_parent = !candidate.needs_parent.empty();
+        option.renamed = candidate.alias_exact;
+        option.wrong_system = candidate.wrong_system;
         option.available = core_exists(candidate.core);
         option.first_download = core_needs_first_download(candidate.core);
 
@@ -186,7 +198,12 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
         return choice;
     }
 
-    if (winner.certain) {
+    if (winner.needs_parent) {
+        choice.reason = "差異檔全對（" + std::to_string(winner.matched) + "/" +
+                        std::to_string(winner.expected) + "），但缺 parent zip，補齊才能跑";
+    } else if (winner.renamed) {
+        choice.reason = "內容與 " + winner.dat + " 的 set 完全相同，只是檔名不同，可直接跑";
+    } else if (winner.certain) {
         choice.reason = "romset 與 " + winner.dat + " 的 dat 吻合，可直接跑";
     } else if (winner.verified) {
         choice.reason = "romset 與 " + winner.dat + " 的 dat 完整吻合";
@@ -198,6 +215,9 @@ CoreChoice choose_core(const std::vector<Candidate>& candidates, Target target) 
                         std::to_string(winner.expected) + " 對上 " + winner.dat + " 的 dat";
     }
 
+    if (winner.wrong_system) {
+        choice.note = "這包不屬於這個資料夾的系統，屬於另一份 dat；放到對的系統資料夾才不會白跑";
+    }
     if (winner.first_download) {
         choice.note = "此核心為非商業授權，只能首次下載，不能隨包";
     }
