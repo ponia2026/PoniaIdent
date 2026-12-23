@@ -93,6 +93,11 @@ PoniaIdent never ships dats. They are fetched on your own machine from the upstr
 
 `dat/` is git-ignored except `dat/MANIFEST.json`, which pins the versions used for the numbers we publish.
 
+## For front ends
+
+`INTEGRATION.md` is the page for PoniaEmu and any other front end: how to link or call the engine, what to do with the
+ordered core list and the message codes, and what is not covered yet.
+
 ## Licensing
 
 Dual-licensed: **GPL-3.0-or-later** for open-source use, or a **commercial license** for closed products and paid
