@@ -6,8 +6,10 @@
 usage: l3_aggregate.py --out DIR [--commercial-only] [--min-users 3] [--min-installs 3]
                        [--quarantine-min-reports 20] [--quarantine-window 600] BATCH [BATCH ...]
 
-Each BATCH is an exported batch file (.json or .json.gz). Batches that fail validation go to the
-dead letter list in the manifest and are not counted. The rules are docs/17 section 7.2 to 7.4:
+Each BATCH is either a sampler's exported batch file (.json or .json.gz) or a raw export of the
+ingest side pulled by l3_pull.py (.jsonl or .jsonl.gz, schema/l3-export-v1.json). Batches that fail
+validation go to the dead letter list in the manifest and are not counted; in an export, an invalid
+line is dropped alone, and lines the ingest side quarantined are never counted. The rules are docs/17 section 7.2 to 7.4:
 
   * l3_results.tsv, the exact results. Key: (romset, crc_set_hash, hash_algo, core). The core
     binary is not part of the key: every rebuild and every ABI has its own binary, and each of
@@ -42,7 +44,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from l3_contract import SCHEMA, BatchError, batch_problems, read_batch  # noqa: E402
+from l3_contract import (SCHEMA, BatchError, batch_problems, export_line_problems, read_batch,  # noqa: E402
+                         read_export, report_of)
 
 COLUMNS = ["romset", "crc_set_hash", "hash_algo", "core", "verdict", "users", "installs", "ok_ratio",
            "builds", "trusted", "first_seen", "last_seen", "schema"]
@@ -132,14 +135,38 @@ def quarantined(entries, min_reports, window_seconds):
 
 def aggregate(batches, min_users=3, min_installs=3, commercial_only=False,
               quarantine_min_reports=20, quarantine_window=600):
-    """batches: [(name, batch or BatchError)]. Returns (rows, rollup_rows, manifest)."""
+    """batches: [(name, batch dict, export lines list, or BatchError)]. Returns (rows, rollup_rows, manifest).
+
+    A batch is what a sampler exported; export lines are what the ingest side stored (GET
+    /v1/export). Both go through the same rules: report_id is unique across all of them.
+    """
     dead = []
     seen_reports = set()
     by_install = collections.defaultdict(list)  # install_id -> [(user_id, report)]
     used = 0
+    export_lines = export_invalid = server_quarantined = 0
+    received = []
     for name, batch in batches:
         if isinstance(batch, BatchError):
             dead.append({"file": name, "reason": str(batch)})
+            continue
+        if isinstance(batch, list):  # export lines: each one judged on its own
+            used += 1
+            for line in batch:
+                export_lines += 1
+                if export_line_problems(line):
+                    export_invalid += 1
+                    continue
+                if line["state"] != "accepted":  # the ingest side already set it aside
+                    server_quarantined += 1
+                    continue
+                if commercial_only and not line["consent_commercial"]:
+                    continue
+                if line["report_id"] in seen_reports:
+                    continue
+                seen_reports.add(line["report_id"])
+                received.append(line["received_at"][:10])
+                by_install[line["install_id"]].append((line["user_id"], report_of(line)))
             continue
         problems = batch_problems(batch)
         if problems:
@@ -213,6 +240,12 @@ def aggregate(batches, min_users=3, min_installs=3, commercial_only=False,
         "verdicts": dict(collections.Counter(row[4] for row in out_exact)),
         "rollup_published": len(out_rollup),
         "rollup_held_back": rollup_held,
+        "export_lines": export_lines,
+        "export_lines_invalid": export_invalid,
+        "export_lines_quarantined_by_server": server_quarantined,
+        # The days of server data behind this aggregate. Without a long term private store the
+        # ingest side keeps 90 days, so this is a sliding window, not all time.
+        "received_window": {"first": min(received), "last": max(received)} if received else None,
         "partial": False,
         "dead_letter": dead,
     }
@@ -242,10 +275,13 @@ def main(argv):
 
     batches = []
     for path in args.batches:
+        name = os.path.basename(path)
         try:
-            batches.append((os.path.basename(path), read_batch(path)))
+            # .jsonl / .jsonl.gz: a raw export pulled by l3_pull.py; anything else: a sampler batch.
+            is_export = name.endswith(".jsonl") or name.endswith(".jsonl.gz")
+            batches.append((name, read_export(path) if is_export else read_batch(path)))
         except BatchError as error:
-            batches.append((os.path.basename(path), error))
+            batches.append((name, error))
     rows, rollup, manifest = aggregate(batches, args.min_users, args.min_installs, args.commercial_only,
                                        args.quarantine_min_reports, args.quarantine_window)
 

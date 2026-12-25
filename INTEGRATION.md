@@ -219,6 +219,12 @@ The engine does not run cores. It names the content a run belongs to, and reads 
   never `high`. `--commercial-only` keeps only batches whose consent allows commercial use.
 - **Rollup.** `l3_results_rollup.tsv`, keyed `(romset, core)` over every content version, is what is left to say after
   a dat update changed a content key. It is used only where the exact file has no line, never better than `medium`.
+- **Where the published results come from.** A daily job in the private repository `ponia2026/PoniaIdentL3` pulls
+  raw reports from the ingest side (`GET /v1/export`, `schema/README.md`), keeps a private twelve month archive, and
+  publishes the aggregate to the `l3-data` release of this repository: `l3_results.tsv.gz`, `l3_results_rollup.tsv.gz`,
+  `MANIFEST.json`, and the same three with `_commercial` for the data line a commercial product may read. Download,
+  decompress, and load. The manifest's `received_window` says which days the results cover. No identifier is
+  published.
 - **Using it.** `ident.load_l3("l3_results.tsv", err)` and `ident.load_l3_rollup("l3_results_rollup.tsv", err)`
   (CLI: `--l3`, `--l3-rollup`, or the same file names in `$PONIA_DAT_DIR`; `--no-l3` loads none; the JSON names what
   was loaded in `l3_sources`). Columns are read by header name. Each core option then carries `l3_verdict` /

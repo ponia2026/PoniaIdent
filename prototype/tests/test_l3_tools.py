@@ -291,5 +291,233 @@ class ClientTest(unittest.TestCase):
         self.assertNotIn("Traceback", result.stderr)
 
 
+def export_line(user_id, install_id, result="ok", state="accepted", commercial=True, **report_args):
+    line = report(result, **report_args)
+    line.update({"export": "poniaident.l3-export/1", "batch_id": str(uuid.uuid4()), "user_id": user_id,
+                 "install_id": install_id, "received_at": "2026-12-24T10:00:00Z", "state": state,
+                 "consent_commercial": commercial, "client_platform": "windows", "schema": "poniaident.l3/1"})
+    return line
+
+
+class ExportAggregateTest(unittest.TestCase):
+    def test_export_lines_aggregate_like_batches(self):
+        lines = [export_line(user(60 + i), str(uuid.uuid4())) for i in range(3)]
+        rows, _, manifest = l3_aggregate.aggregate([("raw-2026-12-24.jsonl.gz", lines)])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(dict(zip(l3_aggregate.COLUMNS, rows[0]))["users"], "3")
+        self.assertEqual(manifest["received_window"], {"first": "2026-12-24", "last": "2026-12-24"})
+        self.assertEqual(l3_contract.export_line_problems(lines[0]), [])
+
+    def test_bad_line_is_dropped_alone(self):
+        lines = [export_line(user(70 + i), str(uuid.uuid4())) for i in range(3)]
+        broken = export_line(user(73), str(uuid.uuid4()))
+        broken["path"] = "C:/roms/sf2ce.zip"
+        rows, _, manifest = l3_aggregate.aggregate([("raw.jsonl", lines + [broken])])
+        self.assertEqual((len(rows), manifest["export_lines"], manifest["export_lines_invalid"]), (1, 4, 1))
+
+    def test_server_quarantine_and_commercial_line(self):
+        lines = [export_line(user(80 + i), str(uuid.uuid4()), commercial=(i != 0)) for i in range(3)]
+        lines.append(export_line(user(83), str(uuid.uuid4()), result="fail", state="quarantine"))
+        rows, _, manifest = l3_aggregate.aggregate([("raw.jsonl", lines)])
+        self.assertEqual(manifest["export_lines_quarantined_by_server"], 1)
+        self.assertEqual(dict(zip(l3_aggregate.COLUMNS, rows[0]))["ok_ratio"], "1.0000")
+        rows, _, _ = l3_aggregate.aggregate([("raw.jsonl", lines)], commercial_only=True)
+        self.assertEqual(rows, [])  # only two people allowed commercial use
+
+    def test_same_report_in_a_batch_and_an_export_counts_once(self):
+        batches = one_person_per_machine(["ok"] * 3)
+        copied = batches[0]["reports"][0]
+        line = export_line(batches[0]["user_id"], batches[0]["install_id"])
+        line.update(copied)
+        named = [("b%d" % i, b) for i, b in enumerate(batches)] + [("raw.jsonl", [line])]
+        _, _, manifest = l3_aggregate.aggregate(named)
+        self.assertEqual(manifest["reports"], 3)
+
+    def test_unreadable_export(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "raw-x.jsonl.gz")
+            with open(path, "wb") as handle:
+                handle.write(b"\x1f\x8bnot gzip")
+            with self.assertRaises(l3_contract.BatchError):
+                l3_contract.read_export(path)
+
+
+class PullTest(unittest.TestCase):
+    """l3_pull.py against a stand-in for the export endpoint."""
+
+    TOKEN = "test-export-token"
+
+    def setUp(self):
+        import http.server
+        import threading
+
+        lines = [export_line(user(90 + i), str(uuid.uuid4())) for i in range(3)]
+        body = gzip.compress(("\n".join(json.dumps(l) for l in lines) + "\n").encode("utf-8"))
+        token = self.TOKEN
+        self.requests = requests = []
+        revoked_list = getattr(self, "REVOKED", None)
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                requests.append(self.path)
+                if self.headers.get("Authorization") != "Bearer " + token:
+                    self.send_response(401)
+                    self.end_headers()
+                    return
+                if self.path == "/v1/revoked" and revoked_list is not None:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(json.dumps(revoked_list).encode("utf-8"))
+                    return
+                if self.path == "/v1/export?day=2026-12-23":
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/x-ndjson")
+                    self.send_header("Content-Encoding", "gzip")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                self.send_response(404)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.folder = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.folder.cleanup()
+
+    def pull(self, token, *extra):
+        env = dict(os.environ)
+        env.pop("L3_EXPORT_TOKEN", None)
+        if token is not None:
+            env["L3_EXPORT_TOKEN"] = token
+        return subprocess.run([sys.executable, os.path.join(TOOLS, "l3_pull.py"), "--out", self.folder.name,
+                               "--base-url", self.base, "--since", "2026-12-22", "--until", "2026-12-24"]
+                              + list(extra), capture_output=True, text=True, env=env)
+
+    def test_no_withdrawal_list_is_not_an_error(self):
+        revoked = os.path.join(self.folder.name, "..", "revoked-none.json")
+        result = self.pull(self.TOKEN, "--revoked", revoked)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("no withdrawal list", result.stdout)
+        self.assertFalse(os.path.exists(revoked))
+
+    def test_pull_writes_days_with_data(self):
+        result = self.pull(self.TOKEN)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(os.listdir(self.folder.name), ["raw-2026-12-23.jsonl.gz"])
+        self.assertEqual(len(self.requests), 3)
+        self.assertIn("3 line(s), 0 not valid", result.stdout)
+        self.assertNotIn("u_", result.stdout + result.stderr)  # never an identifier in the log
+        lines = l3_contract.read_export(os.path.join(self.folder.name, "raw-2026-12-23.jsonl.gz"))
+        rows, _, _ = l3_aggregate.aggregate([("raw.jsonl.gz", lines)])
+        self.assertEqual(len(rows), 1)
+
+    def test_not_configured_and_refused(self):
+        self.assertEqual(self.pull(None).returncode, 3)
+        self.assertEqual(self.requests, [])
+        self.assertEqual(self.pull("wrong").returncode, 2)
+        self.assertEqual(os.listdir(self.folder.name), [])
+
+
+class PullWithdrawalsTest(PullTest):
+    REVOKED = {"users": [user(99)], "installs": []}
+
+    def test_withdrawal_list_is_saved(self):
+        revoked = os.path.join(self.folder.name, "revoked.json")
+        result = self.pull(self.TOKEN, "--revoked", revoked)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("1 person(s), 0 machine(s)", result.stdout)
+        with open(revoked) as handle:
+            self.assertEqual(json.load(handle), self.REVOKED)
+
+    def test_no_withdrawal_list_is_not_an_error(self):
+        pass  # this server has one
+
+
+class ArchiveTest(unittest.TestCase):
+    """l3_archive.py keeps the private month files in step with what the ingest side holds."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.archive = os.path.join(self.folder.name, "archive")
+        self.pulled = os.path.join(self.folder.name, "pulled")
+        os.makedirs(self.archive)
+        os.makedirs(self.pulled)
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def line(self, day, who=1, report_id=None):
+        line = export_line(user(who), "5b0f2b7e-2c33-4c0a-8f4e-1a7c9d6b2e1%d" % (who % 10))
+        line["received_at"] = day + "T10:00:00Z"
+        if report_id:
+            line["report_id"] = report_id
+        return line
+
+    def write(self, path, lines):
+        with gzip.open(path, "wb") as handle:
+            handle.write(("\n".join(json.dumps(l) for l in lines) + "\n").encode("utf-8"))
+
+    def month(self, month):
+        path = os.path.join(self.archive, "raw-%s.jsonl.gz" % month)
+        return {l["report_id"] for l in l3_contract.read_export(path)} if os.path.exists(path) else None
+
+    def run_archive(self, since, until, *extra, today="2026-12-25"):
+        return subprocess.run([sys.executable, os.path.join(TOOLS, "l3_archive.py"), "--archive", self.archive,
+                               "--pulled", self.pulled, "--since", since, "--until", until, "--today", today]
+                              + list(extra), capture_output=True, text=True)
+
+    def test_recent_days_follow_the_server_old_days_only_add(self):
+        old = self.line("2026-09-26", report_id="00000000-0000-4000-8000-000000000001")   # past the 85 day window
+        kept = self.line("2026-12-20", report_id="00000000-0000-4000-8000-000000000002")
+        withdrawn = self.line("2026-12-20", report_id="00000000-0000-4000-8000-000000000003")
+        emptied = self.line("2026-12-21", report_id="00000000-0000-4000-8000-000000000004")
+        self.write(os.path.join(self.archive, "raw-2026-09.jsonl.gz"), [old])
+        self.write(os.path.join(self.archive, "raw-2026-12.jsonl.gz"), [kept, withdrawn, emptied])
+        fresh = self.line("2026-12-24", report_id="00000000-0000-4000-8000-000000000005")
+        late = self.line("2026-09-26", report_id="00000000-0000-4000-8000-000000000006")
+        self.write(os.path.join(self.pulled, "raw-2026-12-20.jsonl.gz"), [kept])   # withdrawn is gone
+        self.write(os.path.join(self.pulled, "raw-2026-12-24.jsonl.gz"), [fresh])  # 12-21 has no file now
+        self.write(os.path.join(self.pulled, "raw-2026-09-26.jsonl.gz"), [late])   # partly purged day
+        result = self.run_archive("2026-09-26", "2026-12-24")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.month("2026-12"), {kept["report_id"], fresh["report_id"]})
+        self.assertEqual(self.month("2026-09"), {old["report_id"], late["report_id"]})
+        self.assertNotIn("u_", result.stdout + result.stderr)
+
+    def test_withdrawal_and_retention(self):
+        gone = self.line("2026-02-10", who=5, report_id="00000000-0000-4000-8000-000000000011")
+        stays = self.line("2026-02-11", who=6, report_id="00000000-0000-4000-8000-000000000012")
+        expired = self.line("2025-12-31", who=6, report_id="00000000-0000-4000-8000-000000000013")
+        self.write(os.path.join(self.archive, "raw-2026-02.jsonl.gz"), [gone, stays])
+        self.write(os.path.join(self.archive, "raw-2025-12.jsonl.gz"), [expired])
+        revoked = os.path.join(self.folder.name, "revoked.json")
+        with open(revoked, "w") as handle:
+            json.dump({"users": [user(5)], "installs": []}, handle)
+        result = self.run_archive("2026-10-01", "2026-12-24", "--revoked", revoked)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.month("2026-02"), {stays["report_id"]})
+        self.assertIsNone(self.month("2025-12"))  # twelve months back from 2026-12 starts at 2026-01
+        self.assertIn("1 withdrawn, 1 past 12 months", result.stdout)
+
+    def test_archive_feeds_the_aggregator(self):
+        lines = [self.line("2026-12-2%d" % i, who=40 + i) for i in range(3)]
+        for i, line in enumerate(lines):
+            line["install_id"] = str(uuid.uuid4())
+            self.write(os.path.join(self.pulled, "raw-2026-12-2%d.jsonl.gz" % i), [line])
+        self.assertEqual(self.run_archive("2026-12-20", "2026-12-24").returncode, 0)
+        archived = l3_contract.read_export(os.path.join(self.archive, "raw-2026-12.jsonl.gz"))
+        rows, _, _ = l3_aggregate.aggregate([("raw-2026-12.jsonl.gz", archived)])
+        self.assertEqual(dict(zip(l3_aggregate.COLUMNS, rows[0]))["users"], "3")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -166,3 +166,60 @@ def read_batch(path):
         return json.loads(data.decode("utf-8"))
     except (OSError, EOFError, UnicodeDecodeError, ValueError) as error:
         raise BatchError("%s: not a readable batch (%s)" % (path, error)) from error
+
+
+# ---- raw export (GET /v1/export, schema/l3-export-v1.json) -------------------------------------
+
+EXPORT = "poniaident.l3-export/1"
+RECEIVED_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+EXPORT_FIELDS = {"export", "batch_id", "user_id", "install_id", "received_at", "state", "consent_commercial",
+                 "client_platform", "schema"}
+
+
+def export_line_problems(line):
+    """Problems of one export line; [] when it can be aggregated or audited."""
+    if not isinstance(line, dict):
+        return ["an export line is a JSON object"]
+    problems = []
+    unknown = set(line) - REPORT_FIELDS - EXPORT_FIELDS
+    if unknown:
+        problems.append("unknown fields: " + ", ".join(sorted(unknown)))
+    if line.get("export") != EXPORT:
+        problems.append("export is not " + EXPORT)
+    if line.get("schema") != SCHEMA:
+        problems.append("schema is not " + SCHEMA)
+    for field in ("batch_id", "install_id"):
+        if not (isinstance(line.get(field), str) and UUID_RE.match(line[field])):
+            problems.append("bad " + field)
+    if not (isinstance(line.get("user_id"), str) and USER_RE.match(line["user_id"])):
+        problems.append("missing or bad user_id")
+    if not (isinstance(line.get("received_at"), str) and RECEIVED_RE.match(line["received_at"])):
+        problems.append("bad received_at")
+    if line.get("state") not in ("accepted", "quarantine"):
+        problems.append("bad state")
+    if not isinstance(line.get("consent_commercial"), bool):
+        problems.append("bad consent_commercial")
+    if "client_platform" in line and line["client_platform"] not in ("windows", "linux", "macos", "android"):
+        problems.append("bad client_platform")
+    # The server stores device only after box 3, so its presence is consent enough here.
+    report = {k: v for k, v in line.items() if k in REPORT_FIELDS}
+    problems.extend(report_problems(report, consent_device=True))
+    return problems
+
+
+def report_of(line):
+    """The report fields of an export line, as a sampler sent them."""
+    return {k: v for k, v in line.items() if k in REPORT_FIELDS}
+
+
+def read_export(path):
+    """The lines of an export file (JSON Lines, plain or gzip). Raises BatchError when unreadable."""
+    try:
+        with open(path, "rb") as handle:
+            data = handle.read()
+        if data[:2] == b"\x1f\x8b":
+            data = gzip.decompress(data)
+        text = data.decode("utf-8")
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+    except (OSError, EOFError, UnicodeDecodeError, ValueError) as error:
+        raise BatchError("%s: not a readable export (%s)" % (path, error)) from error

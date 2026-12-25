@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- L3 without R2: `schema/l3-export-v1.json` and `schema/README.md` define the raw export the ingest side serves
+  (`GET /v1/export?day=`) and its withdrawal list (`GET /v1/revoked`). `tools/l3_pull.py` pulls them,
+  `tools/l3_archive.py` keeps a private month by month archive in step with them (recent days follow the server,
+  withdrawals reach old reports, twelve month retention), and `tools/l3_aggregate.py` reads export files. The daily
+  schedule and the archive live in the private repository `ponia2026/PoniaIdentL3`; this repository keeps the code.
+
 ## 1.0.0-rc4
 
 - Windows: `poniaident.exe` (x64, static runtime) is built and tested by CI and attached to the release as
