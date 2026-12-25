@@ -12,9 +12,10 @@ namespace poniaident {
 // The five build targets the front end ships. Which core a system runs on differs between
 // them (32-bit ARM runs "mame" as mame2003_plus because full MAME does not fit the address
 // space), so a core recommendation without a target is only half an answer.
-enum class Target { LinuxX64, LinuxArm64, LinuxArm32, AndroidV8a, AndroidV7a };
+// WindowsX64 is last so the earlier values keep their numbers; it follows the 64-bit rules.
+enum class Target { LinuxX64, LinuxArm64, LinuxArm32, AndroidV8a, AndroidV7a, WindowsX64 };
 
-// "linux-x86_64", "linux-arm64", "linux-armhf", "android-v8a", "android-v7a".
+// "linux-x86_64", "linux-arm64", "linux-armhf", "android-v8a", "android-v7a", "windows-x64".
 const char* target_name(Target target);
 
 // Accepts the names above plus a few spellings ("arm32", "v7a"). Returns false and leaves

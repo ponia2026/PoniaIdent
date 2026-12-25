@@ -10,6 +10,15 @@
 #include <string>
 #include <vector>
 
+#if defined(_WIN32)
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  ifndef WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
+#  endif
+#  include <windows.h>
+#endif
 
 #include "poniaident/collection.h"
 #include "poniaident/declaration.h"
@@ -55,6 +64,8 @@ void print_usage() {
         "  --recursive   scan the folder and every folder below it (-r)\n"
         "  --full-mame   offer the full MAME core (mamearcade); off by default: a set only it\n"
         "                verifies is answered with fbneo as a blind first try\n"
+        "  --target <t>  build target the core advice is for: windows-x64, linux-x86_64,\n"
+        "                linux-arm64, linux-armhf, android-v8a, android-v7a (default)\n"
         "  --all         list every archive, including ones with no match\n"
         "  --system <s>  which dat family this folder is (mame, fbneo), so two dats\n"
         "                that describe the same romset do not fight over it\n",
@@ -537,8 +548,15 @@ int run_declare(const std::string& root, const std::string& table_path, bool jso
         extra_json = "\"version_tag\":\"" + json_escape(result.version_tag) + "\",\"confidence\":\"" + result.confidence +
                      "\",\"tied\":\"" + json_escape(tied) + "\",\"ignored\":" + std::to_string(result.ignored.size());
     } else {
-        std::fprintf(stderr, "no front end definition found: declare reads Pegasus or EmuELEC collections\n");
-        return 1;
+        // A plain folder of roms is a normal answer, not an error: the front end declares nothing,
+        // and the caller goes on with L1 / L2. Only a path that is no folder at all fails.
+        std::error_code ec;
+        if (!std::filesystem::is_directory(root, ec)) {
+            std::fprintf(stderr, "not a folder: %s\n", root.c_str());
+            return 1;
+        }
+        extra_text = "no Pegasus or EmuELEC definition here (layout bare): nothing is declared";
+        extra_json = "\"declares\":false";
     }
 
     if (json) {
@@ -653,9 +671,24 @@ int run_platform(const std::string& target, const std::string& index_path, const
     return 0;
 }
 
+// Paths, arguments and output are UTF-8 everywhere. On Windows that depends on the manifest built
+// into the executable (activeCodePage UTF-8); when the system ignores it (Windows 10 before 1903),
+// say so once instead of silently mangling every non-ASCII path.
+void prepare_console() {
+#if defined(_WIN32)
+    SetConsoleOutputCP(CP_UTF8);
+    if (GetACP() != CP_UTF8) {
+        std::fprintf(stderr,
+                     "warning: this Windows does not run programs in UTF-8 (needs Windows 10 1903 or "
+                     "later); paths with non-ASCII characters may not be found\n");
+    }
+#endif
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
+    prepare_console();
     if (argc < 2) {
         print_usage();
         return 2;

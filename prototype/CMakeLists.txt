@@ -44,14 +44,35 @@ option(PONIAIDENT_BUILD_TESTS "Build and register the tests" ${PONIAIDENT_IS_TOP
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(poniaident PRIVATE -Wall -Wextra)
 endif()
+if(MSVC)
+  # Sources are UTF-8; the standard C file functions are used on purpose (portable, checked).
+  target_compile_options(poniaident PRIVATE /utf-8 /W3)
+  target_compile_definitions(poniaident PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()
+
+# Every path the engine handles is a UTF-8 std::string. On Windows each executable carries a
+# manifest that makes UTF-8 its process code page, so the narrow file functions, std::filesystem
+# and argv all speak UTF-8 (Windows 10 1903 or later). An application that links the library
+# into its own executable needs the same manifest; see INTEGRATION.md.
+set(PONIAIDENT_MANIFEST ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/poniaident.manifest)
+function(poniaident_executable target)
+  if(WIN32)
+    target_sources(${target} PRIVATE ${PONIAIDENT_MANIFEST})
+  endif()
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /utf-8 /W3)
+    target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)
+  endif()
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(${target} PRIVATE -Wall -Wextra)
+  endif()
+endfunction()
 
 if(PONIAIDENT_BUILD_CLI)
   add_executable(poniaident_cli src/cli/main.cpp)
   set_target_properties(poniaident_cli PROPERTIES OUTPUT_NAME poniaident)
   target_link_libraries(poniaident_cli PRIVATE poniaident)
-  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(poniaident_cli PRIVATE -Wall -Wextra)
-  endif()
+  poniaident_executable(poniaident_cli)
 endif()
 
 # The engine is published as a static library plus headers so that the free application
@@ -61,26 +82,23 @@ install(DIRECTORY src/engine/include/ DESTINATION include)
 
 if(PONIAIDENT_BUILD_TESTS AND PONIAIDENT_BUILD_CLI)
   enable_testing()
-  add_test(NAME smoke
-           COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.sh $<TARGET_FILE:poniaident_cli>)
-  add_executable(pack_memory_test tests/pack_memory_test.cpp)
-  target_link_libraries(pack_memory_test PRIVATE poniaident)
-  add_test(NAME pack_memory COMMAND pack_memory_test)
-  add_executable(collection_test tests/collection_test.cpp)
-  target_link_libraries(collection_test PRIVATE poniaident)
-  add_test(NAME collection COMMAND collection_test)
-  add_executable(platform_test tests/platform_test.cpp)
-  target_link_libraries(platform_test PRIVATE poniaident)
-  add_test(NAME platform COMMAND platform_test)
-  add_executable(declaration_test tests/declaration_test.cpp)
-  target_link_libraries(declaration_test PRIVATE poniaident)
-  add_test(NAME declaration COMMAND declaration_test)
-  add_executable(l3_test tests/l3_test.cpp)
-  target_link_libraries(l3_test PRIVATE poniaident)
-  add_test(NAME l3 COMMAND l3_test)
+  # The end to end script needs a POSIX shell; Windows is covered by unicode_path and cli_unicode.
+  if(NOT WIN32)
+    add_test(NAME smoke
+             COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.sh $<TARGET_FILE:poniaident_cli>)
+  endif()
+  foreach(name pack_memory collection platform declaration l3 unicode_path)
+    add_executable(${name}_test tests/${name}_test.cpp)
+    target_link_libraries(${name}_test PRIVATE poniaident)
+    poniaident_executable(${name}_test)
+    add_test(NAME ${name} COMMAND ${name}_test)
+  endforeach()
   # The L3 tools are Python; their tests run wherever an interpreter is found.
   find_package(Python3 COMPONENTS Interpreter QUIET)
   if(Python3_Interpreter_FOUND)
     add_test(NAME l3_tools COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_l3_tools.py)
+    add_test(NAME cli_unicode
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_unicode_check.py
+                     $<TARGET_FILE:poniaident_cli>)
   endif()
 endif()

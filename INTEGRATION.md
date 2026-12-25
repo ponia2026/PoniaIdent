@@ -49,6 +49,18 @@ The engine takes file system paths (`std::string`, opened with the standard libr
 or Android `content://` URIs: on Android, hand it a real path, or read the names yourself and pass them in (L1 needs
 only names; `rank_emuelec` takes a list of folder names).
 
+**Paths are UTF-8, on every system.** Every path you pass in and every path the engine returns is a UTF-8
+`std::string`. On Windows the standard file functions follow the process code page, so an executable that links the
+engine must run with the UTF-8 code page: embed a manifest with `<activeCodePage>UTF-8</activeCodePage>` (Windows 10
+1903 or later), as `prototype/src/cli/poniaident.manifest` does for the command line tool and the tests. Without it,
+folders such as `街機` or file names such as `快打旋風.zip` are not found. `tests/unicode_path_test.cpp` and
+`tests/cli_unicode_check.py` check this on every build.
+
+**Windows.** CI builds `poniaident.exe` (x64, static runtime, so no Visual C++ redistributable is needed) on every push
+and attaches `poniaident-<version>-windows-x64.zip` to the GitHub release of each version tag. A desktop app such as
+PoniaMDM calls it as a separate process: pass arguments as Unicode (Python's `subprocess` does), read standard output
+as UTF-8 bytes, and set `PONIA_DAT_DIR` to the folder that holds the data files.
+
 ## L1: platform from the file name
 
 ```cpp
@@ -102,6 +114,8 @@ case poniaident::Layout::emuelec: {
     break; }
 default: break;   // a bare folder declares nothing: use L1 alone
 }
+// CLI: `declare <root> --json` answers every folder with "layout": "pegasus", "emuelec" or "bare" and exits 0;
+// a bare folder has "declares": false and an empty "declarations" list. Only a path that is no folder fails.
 ```
 
 Each `Declaration` carries `core` (may be empty), `candidates` (libretro cores, nominal default first), `source`
@@ -146,7 +160,8 @@ This part is for PoniaMDM and other desktop tools, not for PoniaEmu.
 poniaident::Identifier ident;                       // build once, reuse
 std::string err;
 ident.load_pack("poniaident-arcade.pidb", err);     // or load_pack_memory / load_dat
-ident.set_target(poniaident::Target::LinuxArm64);   // the default is AndroidV7a: set it on every desktop build
+ident.set_target(poniaident::Target::WindowsX64);   // the default is AndroidV7a: set it on every desktop build
+                                                    // (CLI: --target windows-x64 / linux-x86_64 / linux-arm64 ...)
 ident.set_use_full_mame(false);                     // default: never offer full MAME ("mamearcade")
 
 poniaident::Identification r;

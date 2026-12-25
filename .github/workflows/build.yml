@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
+# Builds and tests the engine and the command line tool on Linux and Windows. A version tag also
+# attaches the Windows executable to the GitHub release of that tag.
+name: build
+
+on:
+  push:
+    branches: [main, dev]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Configure
+        run: cmake -S prototype -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build -j 4
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Configure
+        # Static runtime: poniaident.exe runs on its own, no Visual C++ redistributable needed.
+        run: cmake -S prototype -B build -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+      - name: Build
+        run: cmake --build build --config Release -j 4
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = (& build/Release/poniaident.exe --version).Split(' ')[1]
+          $dir = "poniaident-$version-windows-x64"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item build/Release/poniaident.exe $dir/
+          Copy-Item LICENSE, LICENSING.md, NOTICE.md, INTEGRATION.md, Migration.md $dir/
+          Copy-Item -Recurse licenses $dir/licenses
+          Compress-Archive -Path $dir -DestinationPath "$dir.zip"
+          "PACKAGE=$dir.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: poniaident-windows-x64
+          path: ${{ env.PACKAGE }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: poniaident-windows-x64
+      - name: Attach to the release of this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+              --title "PoniaIdent ${GITHUB_REF_NAME#v}" --notes "See CHANGELOG.md."
+          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --clobber poniaident-*-windows-x64.zip

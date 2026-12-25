@@ -86,6 +86,7 @@ const char* target_name(Target target) {
         case Target::LinuxArm32: return "linux-armhf";
         case Target::AndroidV8a: return "android-v8a";
         case Target::AndroidV7a: return "android-v7a";
+        case Target::WindowsX64: return "windows-x64";
     }
     return "android-v7a";
 }
@@ -98,6 +99,10 @@ bool parse_target(const std::string& name, Target& out) {
     if (key == "linux-armhf" || key == "linux-arm32" || key == "arm32" || key == "armhf") { out = Target::LinuxArm32; return true; }
     if (key == "android-v8a" || key == "v8a" || key == "arm64-v8a") { out = Target::AndroidV8a; return true; }
     if (key == "android-v7a" || key == "v7a" || key == "armeabi-v7a") { out = Target::AndroidV7a; return true; }
+    if (key == "windows-x64" || key == "windows-x86-64" || key == "windows-amd64" || key == "win64" || key == "windows") {
+        out = Target::WindowsX64;
+        return true;
+    }
     return false;
 }
 
