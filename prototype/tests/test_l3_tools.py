@@ -413,7 +413,9 @@ class PullTest(unittest.TestCase):
         result = self.pull(self.TOKEN)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(os.listdir(self.folder.name), ["raw-2026-12-23.jsonl.gz"])
-        self.assertEqual(len(self.requests), 3)
+        # No day index on this server: one try for it, then every day of the range.
+        self.assertEqual(self.requests[0], "/v1/export/index")
+        self.assertEqual(len(self.requests), 4)
         self.assertIn("3 line(s), 0 not valid", result.stdout)
         self.assertNotIn("u_", result.stdout + result.stderr)  # never an identifier in the log
         lines = l3_contract.read_export(os.path.join(self.folder.name, "raw-2026-12-23.jsonl.gz"))
@@ -425,6 +427,106 @@ class PullTest(unittest.TestCase):
         self.assertEqual(self.requests, [])
         self.assertEqual(self.pull("wrong").returncode, 2)
         self.assertEqual(os.listdir(self.folder.name), [])
+
+
+def stored_row(user_id, install_id, day):
+    """A report the way the ingest side stores and serves it today: D1 columns, null for absent
+    fields, device_json as a string, milliseconds, no consent_commercial, no export marker."""
+    r = report("ok")
+    row = {c: None for c in ("core_build", "fail_stage", "first_frame_ms", "frames", "archive_kind",
+                             "romset_bytes", "bios_state", "device_json")}
+    row.update({k: r[k] for k in ("report_id", "observed_at", "romset", "crc_set_hash", "hash_algo", "core",
+                                  "core_hash", "result", "app")})
+    row.update({"batch_id": str(uuid.uuid4()), "user_id": user_id, "install_id": install_id,
+                "schema": "poniaident.l3/1", "received_at": day + "T10:00:00.123Z", "client_platform": "windows",
+                "state": "accepted", "device_json": json.dumps({"cpu": "i7", "ram_gb": 16})})
+    return row
+
+
+class PoniaWebFormatPullTest(unittest.TestCase):
+    """l3_pull.py against the export as the ingest side serves it today, with its day index."""
+
+    TOKEN = "test-export-token"
+
+    def setUp(self):
+        import http.server
+        import threading
+
+        days = {"2026-12-10": [stored_row(user(110), str(uuid.uuid4()), "2026-12-10")],
+                "2026-12-23": [stored_row(user(111 + i), str(uuid.uuid4()), "2026-12-23") for i in range(3)]}
+        token = self.TOKEN
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.headers.get("Authorization") != "Bearer " + token:
+                    self.send_response(403)
+                    self.end_headers()
+                    return
+                if self.path == "/v1/export/index":
+                    body = json.dumps({"keep_days": 90, "last_export_day": None,
+                                       "days": [{"day": d, "reports": len(r)} for d, r in sorted(days.items())]})
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(body.encode("utf-8"))
+                    return
+                if self.path.startswith("/v1/export?day="):
+                    rows = days.get(self.path.split("=", 1)[1], [])
+                    text = "".join(json.dumps(r) + "\n" for r in rows)
+                    self.send_response(200)  # an empty day is an empty gzip, not a 404
+                    self.send_header("Content-Type", "application/gzip")
+                    self.end_headers()
+                    self.wfile.write(gzip.compress(text.encode("utf-8")))
+                    return
+                self.send_response(404)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.folder = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.folder.cleanup()
+
+    def pull(self, token):
+        env = dict(os.environ, L3_EXPORT_TOKEN=token)
+        return subprocess.run([sys.executable, os.path.join(TOOLS, "l3_pull.py"), "--out", self.folder.name,
+                               "--base-url", self.base, "--since", "2026-12-22", "--until", "2026-12-24"],
+                              capture_output=True, text=True, env=env)
+
+    def test_stored_rows_are_normalized_and_the_backlog_is_pulled(self):
+        result = self.pull(self.TOKEN)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sorted(os.listdir(self.folder.name)), ["raw-2026-12-10.jsonl.gz", "raw-2026-12-23.jsonl.gz"])
+        self.assertIn("1 older day(s) never pulled", result.stdout)
+        self.assertIn("4 line(s), 0 not valid", result.stdout)
+        self.assertIn("4 line(s) carried no consent_commercial", result.stdout)
+        lines = l3_contract.read_export(os.path.join(self.folder.name, "raw-2026-12-23.jsonl.gz"))
+        self.assertEqual(l3_contract.export_line_problems(lines[0]), [])
+        self.assertEqual(lines[0]["device"], {"cpu": "i7", "ram_gb": 16})
+        self.assertEqual(lines[0]["received_at"], "2026-12-23T10:00:00Z")
+        self.assertIs(lines[0]["consent_commercial"], False)
+        self.assertNotIn("core_build", lines[0])
+        rows, _, _ = l3_aggregate.aggregate([("raw-2026-12-23.jsonl.gz", lines)])
+        self.assertEqual(len(rows), 1)
+        rows, _, _ = l3_aggregate.aggregate([("raw-2026-12-23.jsonl.gz", lines)], commercial_only=True)
+        self.assertEqual(rows, [], "no consent recorded means no commercial use")
+
+    def test_bad_token_is_refused(self):
+        self.assertEqual(self.pull("wrong").returncode, 2)
+
+
+class ExcludeUsersTest(unittest.TestCase):
+    def test_test_identities_do_not_vote(self):
+        batches = one_person_per_machine(["ok"] * 3)
+        rows, _, manifest = run_aggregate(batches, exclude_users=[batches[0]["user_id"]])
+        self.assertEqual((rows, manifest["excluded_users"], manifest["reports_excluded"]), ([], 1, 1))
 
 
 class PullWithdrawalsTest(PullTest):

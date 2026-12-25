@@ -134,7 +134,7 @@ def quarantined(entries, min_reports, window_seconds):
 
 
 def aggregate(batches, min_users=3, min_installs=3, commercial_only=False,
-              quarantine_min_reports=20, quarantine_window=600):
+              quarantine_min_reports=20, quarantine_window=600, exclude_users=()):
     """batches: [(name, batch dict, export lines list, or BatchError)]. Returns (rows, rollup_rows, manifest).
 
     A batch is what a sampler exported; export lines are what the ingest side stored (GET
@@ -187,11 +187,16 @@ def aggregate(batches, min_users=3, min_installs=3, commercial_only=False,
             held += 1
             del by_install[install_id]
 
+    excluded = set(exclude_users)
+    excluded_reports = 0
     exact = collections.defaultdict(Tally)
     rollup = collections.defaultdict(Tally)
     users_all = set()
     for install_id, entries in by_install.items():
         for user_id, r in entries:
+            if user_id in excluded:  # our own test identities never vote
+                excluded_reports += 1
+                continue
             users_all.add(user_id)
             exact[(r["romset"], r["crc_set_hash"], r["hash_algo"], r["core"])].add(user_id, install_id, r)
             rollup[(r["romset"], r["core"])].add(user_id, install_id, r)
@@ -224,6 +229,7 @@ def aggregate(batches, min_users=3, min_installs=3, commercial_only=False,
         "schema": SCHEMA,
         "notices": NOTICES,
         "commercial_only": commercial_only,
+        "excluded_users": len(excluded),
         "min_users": min_users,
         "min_installs": min_installs,
         "quarantine": {"min_reports": quarantine_min_reports, "window_seconds": quarantine_window},
@@ -232,7 +238,8 @@ def aggregate(batches, min_users=3, min_installs=3, commercial_only=False,
         "users": len(users_all),
         "installs": len(by_install),
         "installs_quarantined": held,
-        "reports": sum(len(e) for e in by_install.values()),
+        "reports": sum(len(e) for e in by_install.values()) - excluded_reports,
+        "reports_excluded": excluded_reports,
         "keys_published": len(out_exact),
         "keys_held_back": exact_held,
         "keys_untrusted": sum(1 for row in out_exact if row[9] == "0"),
@@ -270,6 +277,8 @@ def main(argv):
     parser.add_argument("--quarantine-min-reports", type=int, default=20)
     parser.add_argument("--quarantine-window", type=int, default=600, help="seconds")
     parser.add_argument("--commercial-only", action="store_true")
+    parser.add_argument("--exclude-user", action="append", default=[],
+                        help="a user_id whose reports are left out (our own test identities); may be repeated")
     parser.add_argument("batches", nargs="+")
     args = parser.parse_args(argv[1:])
 
@@ -283,7 +292,7 @@ def main(argv):
         except BatchError as error:
             batches.append((name, error))
     rows, rollup, manifest = aggregate(batches, args.min_users, args.min_installs, args.commercial_only,
-                                       args.quarantine_min_reports, args.quarantine_window)
+                                       args.quarantine_min_reports, args.quarantine_window, args.exclude_user)
 
     os.makedirs(args.out, exist_ok=True)
     out_path = os.path.join(args.out, "l3_results.tsv")

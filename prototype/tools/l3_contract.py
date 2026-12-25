@@ -9,6 +9,7 @@ is schema/l3-report-v1.json; the checks below mirror it with the standard librar
 schema_problems() adds a check against the schema file itself when the jsonschema package is
 installed. Only the Python standard library is required.
 """
+import datetime
 import gzip
 import json
 import os
@@ -223,3 +224,39 @@ def read_export(path):
         return [json.loads(line) for line in text.splitlines() if line.strip()]
     except (OSError, EOFError, UnicodeDecodeError, ValueError) as error:
         raise BatchError("%s: not a readable export (%s)" % (path, error)) from error
+
+
+def normalize_export_line(raw):
+    """An export line as the ingest side serves it, brought to l3-export-v1.json.
+
+    Accepts the stored row form too: null for an absent field, device as a device_json string,
+    received_at with milliseconds, no export marker. A line without consent_commercial is taken as
+    not consenting, so it can never enter the commercial data line by accident. Returns
+    (line, consent_missing).
+    """
+    if not isinstance(raw, dict):
+        return raw, False
+    line = {k: v for k, v in raw.items() if v is not None}
+    device = line.pop("device_json", None)
+    if isinstance(device, str) and device.strip():
+        try:
+            parsed = json.loads(device)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, dict) and parsed:
+            line["device"] = parsed
+    received = line.get("received_at")
+    if isinstance(received, str) and not RECEIVED_RE.match(received):
+        try:
+            moment = datetime.datetime.fromisoformat(received.replace("Z", "+00:00"))
+            if moment.tzinfo is None:
+                moment = moment.replace(tzinfo=datetime.timezone.utc)
+            line["received_at"] = moment.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except ValueError:
+            pass
+    line.setdefault("export", EXPORT)
+    line.setdefault("core_hash", "")
+    missing = "consent_commercial" not in line
+    if missing:
+        line["consent_commercial"] = False
+    return line, missing

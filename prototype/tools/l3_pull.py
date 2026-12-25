@@ -8,9 +8,12 @@ usage: l3_pull.py --out DIR [--days 90 | --since YYYY-MM-DD [--until YYYY-MM-DD]
 
 Without a long term private store, the ingest side keeps raw reports for 90 days only, and this
 tool takes them from there: GET <base-url>/v1/export?day=YYYY-MM-DD, answered with gzip JSON Lines
-(schema/l3-export-v1.json). Each day is written to DIR/raw-YYYY-MM-DD.jsonl.gz for
-l3_aggregate.py. The files hold user_id and install_id: keep DIR private and delete it after
-aggregating; never publish it.
+(schema/l3-export-v1.json). When the server has GET /v1/export/index, the days it lists are pulled
+(older days it still holds included); otherwise every day of the range is asked for. Each line is
+brought to the schema (normalize_export_line: nulls dropped, device_json read, received_at to
+seconds, a missing consent_commercial taken as no consent) and each day is written to
+DIR/raw-YYYY-MM-DD.jsonl.gz for l3_archive.py and l3_aggregate.py. The files hold user_id and
+install_id: keep DIR private and delete it after use; never publish it.
 
 The export token is read from the environment variable L3_EXPORT_TOKEN (never from the command line,
 so it cannot end up in a log). The base URL may also come from L3_BASE_URL. Only counts are
@@ -31,7 +34,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from l3_contract import export_line_problems  # noqa: E402
+from l3_contract import export_line_problems, normalize_export_line  # noqa: E402
 
 USER_AGENT = "PoniaIdent-l3-pull/1"
 NOT_CONFIGURED, REFUSED, FAILED = 3, 2, 1
@@ -77,6 +80,31 @@ def fetch_day(base_url, token, day, timeout, attempts=3):
             time.sleep(delay)
             delay *= 4
     raise RuntimeError("%s: gave up after %d attempts (%s)" % (day, attempts, reason))
+
+
+def fetch_index(base_url, token, timeout):
+    """The days the server holds (GET /v1/export/index), or None when it has no index."""
+    request = urllib.request.Request(base_url.rstrip("/") + "/v1/export/index", headers={
+        "Authorization": "Bearer " + token, "User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            listed = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        if error.code in (401, 403):
+            raise Refused("the server refused the export token (HTTP %d)" % error.code)
+        raise RuntimeError("HTTP %d for the export index" % error.code)
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise RuntimeError(str(getattr(error, "reason", error)))
+    days = set()
+    for entry in listed.get("days", []) if isinstance(listed, dict) else []:
+        text = entry.get("day") if isinstance(entry, dict) else entry
+        try:
+            days.add(datetime.date.fromisoformat(text))
+        except (TypeError, ValueError):
+            continue
+    return days
 
 
 def fetch_revoked(base_url, token, timeout):
@@ -128,29 +156,44 @@ def main(argv):
         since = until - datetime.timedelta(days=max(args.days, 1) - 1)
 
     os.makedirs(args.out, exist_ok=True)
-    days_with_data = lines = bad = 0
+    days_with_data = lines = bad = no_consent = 0
     try:
-        for day in days_between(since, until):
+        # The index names every day the server still holds, including days past the usual window
+        # that were never pulled (the server keeps those until they are); without one, ask each day.
+        wanted = list(days_between(since, until))
+        indexed = fetch_index(args.base_url, token, args.timeout)
+        if indexed is not None:
+            wanted = sorted(d for d in indexed if d <= until)
+            backlog = [d for d in wanted if d < since]
+            if backlog:
+                print("the server still holds %d older day(s) never pulled; pulling them too" % len(backlog))
+        for day in wanted:
             body = fetch_day(args.base_url, token, day, args.timeout)
             if not body:
                 continue
-            day_lines = 0
+            normalized = []
             for text in body.decode("utf-8").splitlines():
                 if not text.strip():
                     continue
-                day_lines += 1
                 try:
-                    if export_line_problems(json.loads(text)):
-                        bad += 1
+                    line, missing = normalize_export_line(json.loads(text))
                 except ValueError:
                     bad += 1
+                    continue
+                no_consent += missing
+                if export_line_problems(line):
+                    bad += 1
+                normalized.append(line)
+            if not normalized:
+                continue
             path = os.path.join(args.out, "raw-%s.jsonl.gz" % day.isoformat())
             temporary = path + ".tmp"
             with gzip.open(temporary, "wb") as handle:
-                handle.write(body)
+                for line in normalized:
+                    handle.write((json.dumps(line, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8"))
             os.replace(temporary, path)
             days_with_data += 1
-            lines += day_lines
+            lines += len(normalized)
     except Refused as refused:
         print(str(refused), file=sys.stderr)
         return REFUSED
@@ -178,6 +221,8 @@ def main(argv):
 
     print("pulled %s..%s: %d day(s) with data, %d line(s), %d not valid (the aggregator drops them)"
           % (since, until, days_with_data, lines, bad))
+    if no_consent:
+        print("%d line(s) carried no consent_commercial and are kept out of the commercial data line" % no_consent)
     return 0
 
 
