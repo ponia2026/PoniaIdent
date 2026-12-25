@@ -161,6 +161,10 @@ struct CoreOption {
     unsigned l3_ok = 0;
     unsigned l3_fails = 0;
     std::string l3_scope;
+    // The builds those runs were on ("android-v8a"), for a front end to say where it was tested,
+    // and whether none of them is the build asked for (then never better than medium).
+    std::vector<std::string> l3_targets;
+    bool l3_other_target = false;
 };
 
 // The answer to "which .so do I run", and what it rests on.

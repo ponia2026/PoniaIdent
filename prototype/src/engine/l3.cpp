@@ -161,11 +161,43 @@ bool parse_count(const std::string& text, unsigned& out) {
 
 }  // namespace
 
-void L3Results::fill(const Sum& sum, const char* scope, L3Verdict& out) {
-    out.ok = sum.ok;
-    out.fails = sum.fails;
-    out.verdict = l3_verdict_for(sum.ok, sum.fails);
+void L3Results::Sum::add(const std::string& target, unsigned ok, unsigned fails) {
+    for (auto& entry : by_target) {
+        if (entry.first != target) continue;
+        entry.second.ok += ok;
+        entry.second.fails += fails;
+        return;
+    }
+    by_target.push_back({target, Counts{ok, fails}});
+}
+
+void L3Results::fill(const Sum& sum, const char* scope, const std::string& target, L3Verdict& out) {
+    out = L3Verdict();
     out.scope = scope;
+    // Lines that name no build count for every build. Asked for a build, its own lines and those
+    // answer; only when there are none do the other builds' lines, flagged.
+    bool matched = false;
+    if (!target.empty()) {
+        for (const auto& entry : sum.by_target) {
+            if (entry.first != target && !entry.first.empty()) continue;
+            out.ok += entry.second.ok;
+            out.fails += entry.second.fails;
+            if (!entry.first.empty()) out.targets.push_back(entry.first);
+            matched = true;
+        }
+    }
+    if (!matched) {
+        for (const auto& entry : sum.by_target) {
+            out.ok += entry.second.ok;
+            out.fails += entry.second.fails;
+            if (!entry.first.empty()) out.targets.push_back(entry.first);
+        }
+        std::sort(out.targets.begin(), out.targets.end());
+        out.other_target = !target.empty();
+    }
+    out.verdict = l3_verdict_for(out.ok, out.fails);
+    // Runs on other builds only: they show there is something to look at, never vouch for this one.
+    if (out.other_target && out.verdict == "high") out.verdict = "medium";
 }
 
 std::size_t L3Results::load_text(const std::string& text) {
@@ -173,6 +205,7 @@ std::size_t L3Results::load_text(const std::string& text) {
     std::istringstream stream(text);
     std::string line;
     std::vector<std::size_t> at;
+    std::size_t target_at = std::string::npos;  // optional column
     bool header_seen = false;
     std::size_t read = 0;
     while (std::getline(stream, line)) {
@@ -186,6 +219,8 @@ std::size_t L3Results::load_text(const std::string& text) {
                 if (it == f.end()) return 0;  // not a results file: read nothing
                 at.push_back(static_cast<std::size_t>(it - f.begin()));
             }
+            const auto target = std::find(f.begin(), f.end(), "target");
+            if (target != f.end()) target_at = static_cast<std::size_t>(target - f.begin());
             continue;
         }
         std::size_t needed = 0;
@@ -198,12 +233,9 @@ std::size_t L3Results::load_text(const std::string& text) {
         unsigned ok = 0, fails = 0;
         if (romset.empty() || algo.empty() || hash.empty() || core.empty()) continue;
         if (!parse_count(f[at[4]], ok) || !parse_count(f[at[5]], fails) || ok + fails == 0) continue;
-        Sum& exact = sums_[key_of(romset, algo, hash, core)];
-        exact.ok += ok;
-        exact.fails += fails;
-        Sum& any = rollup_[romset + '\t' + core];
-        any.ok += ok;
-        any.fails += fails;
+        const std::string target = target_at < f.size() ? f[target_at] : std::string();
+        sums_[key_of(romset, algo, hash, core)].add(target, ok, fails);
+        rollup_[romset + '\t' + core].add(target, ok, fails);
         ++read;
     }
     rows_ += read;
@@ -225,17 +257,18 @@ bool L3Results::load_tsv(const std::string& path, std::string& error) {
 }
 
 bool L3Results::find(const std::string& romset, const std::string& hash_algo, const std::string& hash,
-                     const std::string& core, L3Verdict& out) const {
+                     const std::string& core, L3Verdict& out, const std::string& target) const {
     const auto it = sums_.find(key_of(romset, hash_algo, hash, core));
     if (it == sums_.end()) return false;
-    fill(it->second, "exact", out);
+    fill(it->second, "exact", target, out);
     return true;
 }
 
-bool L3Results::find_rollup(const std::string& romset, const std::string& core, L3Verdict& out) const {
+bool L3Results::find_rollup(const std::string& romset, const std::string& core, L3Verdict& out,
+                            const std::string& target) const {
     const auto it = rollup_.find(romset + '\t' + core);
     if (it == rollup_.end()) return false;
-    fill(it->second, "rollup", out);
+    fill(it->second, "rollup", target, out);
     // Any version of the set, not this content: it can show there is something to look at, never vouch.
     if (out.verdict == "high") out.verdict = "medium";
     return true;
@@ -276,7 +309,7 @@ L3Key l3_key_for(const Identification& result) {
     return key;
 }
 
-void apply_l3(Identification& result, const L3Results& results) {
+void apply_l3(Identification& result, const L3Results& results, const std::string& target) {
     CoreChoice& choice = result.core_choice;
     if (results.empty() || choice.options.empty()) return;
     const L3Key key = l3_key_for(result);
@@ -288,8 +321,8 @@ void apply_l3(Identification& result, const L3Results& results) {
     for (CoreOption& option : choice.options) {
         L3Verdict verdict;
         // The exact content first; any version of the set only when this content has no line.
-        if (!results.find(key.romset, key.hash_algo, key.hash, option.core, verdict) &&
-            !results.find_rollup(key.romset, option.core, verdict)) {
+        if (!results.find(key.romset, key.hash_algo, key.hash, option.core, verdict, target) &&
+            !results.find_rollup(key.romset, option.core, verdict, target)) {
             any_other = true;
             continue;
         }
@@ -297,6 +330,8 @@ void apply_l3(Identification& result, const L3Results& results) {
         option.l3_ok = verdict.ok;
         option.l3_fails = verdict.fails;
         option.l3_scope = verdict.scope;
+        option.l3_targets = verdict.targets;
+        option.l3_other_target = verdict.other_target;
         if (verdict.verdict == "fails") any_fail = true;
         else if (verdict.verdict == "high") any_high = true;
         else any_other = true;

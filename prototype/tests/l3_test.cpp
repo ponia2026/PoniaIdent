@@ -157,6 +157,43 @@ int main() {
               "applying twice changes nothing the second time");
     }
 
+    // Builds: asked for one, its own runs answer; runs on other builds only are flagged and never high.
+    {
+        const std::string header = "romset\thash_algo\thash\tcore\tok\tfails\ttarget\n";
+        L3Results builds;
+        builds.load_text(header + "k\t" + set_algo + "\th\tfbneo\t2\t0\tandroid-v8a\n" +
+                         "k\t" + set_algo + "\th\tfbneo\t0\t1\twindows-x64\n" +
+                         "k\t" + set_algo + "\th\tmame2010\t3\t0\tandroid-v8a\n" +
+                         "k\t" + set_algo + "\th\tmame2003_plus\t1\t0\t\n");
+        check(builds.find("k", set_algo, "h", "fbneo", verdict, "android-v8a") && verdict.verdict == "high" &&
+                  verdict.targets == std::vector<std::string>({"android-v8a"}) && !verdict.other_target,
+              "the build's own runs answer");
+        check(builds.find("k", set_algo, "h", "fbneo", verdict, "windows-x64") && verdict.verdict == "fails" &&
+                  verdict.fails == 1 && verdict.ok == 0,
+              "another build of the same core can disagree");
+        check(builds.find("k", set_algo, "h", "fbneo", verdict) && verdict.verdict == "medium" && verdict.ok == 2 &&
+                  verdict.fails == 1 && verdict.targets.size() == 2 && !verdict.other_target,
+              "asked for no build, every run counts");
+        check(builds.find("k", set_algo, "h", "mame2010", verdict, "linux-arm64") && verdict.verdict == "medium" &&
+                  verdict.other_target && verdict.targets == std::vector<std::string>({"android-v8a"}),
+              "runs on other builds only: flagged, never high, and named");
+        check(builds.find("k", set_algo, "h", "mame2003_plus", verdict, "linux-arm64") && verdict.verdict == "high" &&
+                  !verdict.other_target && verdict.targets.empty(),
+              "a line naming no build counts for every build");
+
+        Identification on_windows;
+        on_windows.candidates.push_back(certain_set("k", "h"));
+        on_windows.core_choice.core = "fbneo";
+        on_windows.core_choice.options = {option("fbneo"), option("mame2010")};
+        apply_l3(on_windows, builds, "windows-x64");
+        const std::vector<CoreOption>& w = on_windows.core_choice.options;
+        check(w[0].core == "mame2010" && w[0].l3_verdict == "medium" && w[0].l3_other_target &&
+                  w[0].l3_targets == std::vector<std::string>({"android-v8a"}),
+              "on a build with its own failure, the core measured elsewhere goes first, marked");
+        check(w[1].core == "fbneo" && w[1].l3_verdict == "fails" && !w[1].l3_other_target,
+              "the build's own failure moves its core last");
+    }
+
     // A core real runs prove goes first even when no core fails; the others keep their order.
     {
         L3Results proven;

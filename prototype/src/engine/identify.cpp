@@ -969,7 +969,7 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
     if (!held_back) append_fallbacks(out.core_choice, impl_->target);
     // Last, once the option list is complete: a core reported to fail can only make way for an
     // option that is already in the list, fallbacks included.
-    if (!impl_->l3.empty()) apply_l3(out, impl_->l3);
+    if (!impl_->l3.empty()) apply_l3(out, impl_->l3, target_name(impl_->target));
     return true;
 }
 
@@ -1086,7 +1086,7 @@ bool Identifier::scan_folder(const std::string& folder, std::vector<Identificati
                                      dominant}),
                        {make_message("inferred_may_be_unknown")});
             append_fallbacks(identification.core_choice, impl_->target);
-            if (!impl_->l3.empty()) apply_l3(identification, impl_->l3);
+            if (!impl_->l3.empty()) apply_l3(identification, impl_->l3, target_name(impl_->target));
         }
     }
     return true;

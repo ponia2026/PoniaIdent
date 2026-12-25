@@ -95,18 +95,22 @@ std::vector<ResolvedCore> rank_cores(const ResolveInput& in, int cap, const L3Ke
         for (const char* core : kArcadeCores) {
             if (std::find(universe.begin(), universe.end(), core) == universe.end()) universe.push_back(core);
         }
+        const std::string target = target_name(in.target);
         for (const std::string& core : universe) {
             L3Verdict verdict;
-            bool found = !key.hash.empty() && in.l3->find(key.romset, key.hash_algo, key.hash, core, verdict);
-            if (!found && !romset.empty()) found = in.l3->find_rollup(romset, core, verdict);
+            bool found = !key.hash.empty() && in.l3->find(key.romset, key.hash_algo, key.hash, core, verdict, target);
+            if (!found && !romset.empty()) found = in.l3->find_rollup(romset, core, verdict, target);
             if (!found) continue;
             ResolvedCore* row = get(core);
             if (!row) continue;
-            const bool rollup = verdict.scope == "rollup";
+            // Runs of another content version, or on another build only, weigh like a hint.
+            const bool rollup = verdict.scope == "rollup" || verdict.other_target;
             row->l3 = verdict.verdict;
             row->l3_ok = verdict.ok;
             row->l3_fails = verdict.fails;
             row->l3_scope = verdict.scope;
+            row->l3_targets = verdict.targets;
+            row->l3_other_target = verdict.other_target;
             if (verdict.verdict == "high") row->score += 1000;
             else if (verdict.verdict == "medium") row->score += rollup ? 150 : 300;
             else if (verdict.verdict == "fails") row->score -= rollup ? 500 : 1500;
@@ -136,7 +140,7 @@ int evidence_points(const ResolvedCore& row) {
     if (row.l2 == "verified") points += 3;
     else if (row.l2 == "partial") points += 1;
     if (row.l3 == "high") points += 5;
-    else if (row.l3 == "medium") points += 3;
+    else if (row.l3 == "medium") points += (row.l3_scope == "rollup" || row.l3_other_target) ? 1 : 3;
     return points;
 }
 

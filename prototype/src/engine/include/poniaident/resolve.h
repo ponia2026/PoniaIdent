@@ -29,8 +29,10 @@
 //       versions) and fail on boards their dat lists in full. L2 is shown on every core, raises
 //       the confidence of the first one, and decides only between cores that are otherwise level.
 //       Its own job is the content: what is missing, which set it really is, the L3 key.
-//   L3  real runs: high +1000, medium +300 (older version of the set: +150),
-//       fails -1500 (older version: -500, which does not unseat a game-level declaration)
+//   L3  real runs on this build (`target`): high +1000, medium +300, fails -1500. Runs of an older
+//       version of the set, or on other builds only (a core build differs between them), weigh
+//       less: medium +150, fails -500, which does not unseat a game-level declaration; they are
+//       never high.
 //
 // Cores are ordered by their total, best first; a tie keeps the order the layers gave them. The
 // answer also says how sure it is (`confidence`) and which layer decided the first core.
@@ -63,7 +65,7 @@ struct ResolveInput {
     const Declaration* declaration = nullptr;       // L0: this game's declaration
     const Platform* platform = nullptr;             // L1: PlatformIndex::classify() of the name
     const Identification* identification = nullptr; // L2: Identifier::identify() of the archive
-    const L3Results* l3 = nullptr;                  // L3: the published results
+    const L3Results* l3 = nullptr;                  // L3: dat/l3/l3_results.tsv, read for `target`
 };
 
 struct ResolvedCore {
@@ -78,6 +80,8 @@ struct ResolvedCore {
     unsigned l3_ok = 0;     // runs that started
     unsigned l3_fails = 0;  // runs that did not
     std::string l3_scope;   // exact | rollup
+    std::vector<std::string> l3_targets;  // the builds the runs were on, to show where it was tested
+    bool l3_other_target = false;         // none of them is the build asked for
     bool available = false;       // the front end ships this core
     bool first_download = false;  // non-commercial license: first download only
 };

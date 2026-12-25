@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
 // Copyright (c) 2026 Ponia
+#include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -58,7 +59,9 @@ void print_usage() {
         "  --dat <file>  MAME or FBNeo style xml dat to match against (may be repeated:\n"
         "                earlier sources win ties). `pack` turns dats into a pack.\n"
         "  --json        machine readable output for other programs\n"
-        "  --index <f>   L1 index, text or .pidx; default romset_to_sourcefile.pidx or .tsv next to the program\n"
+        "  --index <f>   L1 index, text or .pidx; default romset_to_sourcefile.pidx or .tsv next to the program.\n"
+        "                With an index, the JSON of scan and identify also gives every archive its\n"
+        "                dependencies (needed yes/no/unknown) and the resolution from every layer\n"
         "  --write-index <f>  platform: also write the loaded index as a binary .pidx file\n"
         "  --deps <f>    platform: romset dependencies (romset<TAB>dependency<TAB>kind); a .tsv index\n"
         "                picks up romset_dependencies.tsv next to it, a .pidx carries its own\n"
@@ -70,9 +73,10 @@ void print_usage() {
         "                verifies is answered with fbneo as a blind first try\n"
         "  --target <t>  build target the core advice is for: windows-x64, linux-x86_64,\n"
         "                linux-arm64, linux-armhf, android-v8a, android-v7a (default)\n"
-        "  --pegasus-root <r>  resolve: Pegasus collection root, the source of L0 declarations\n"
+        "  --pegasus-root <r>  resolve, scan, identify: Pegasus collection root, the source of L0 declarations\n"
         "  --max-layer <n>     resolve: use no layer above L<n> (0 declaration, 1 name, 2 content, 3 real runs)\n"
-        "  --no-full-mame      resolve: the front end does not ship the full MAME core\n"
+        "  --no-full-mame      resolve, and the resolution of scan / identify: the front end does not ship\n"
+        "                      the full MAME core\n"
         "  --all         list every archive, including ones with no match\n"
         "  --system <s>  which dat family this folder is (mame, fbneo), so two dats\n"
         "                that describe the same romset do not fight over it\n",
@@ -209,11 +213,151 @@ std::string json_core_choice(const poniaident::CoreChoice& choice) {
         out += std::to_string(option.l3_fails);
         out += ",\"l3_scope\":\"";
         out += json_escape(option.l3_scope);
-        out += "\"}";
+        out += "\",\"l3_targets\":";
+        out += json_array(option.l3_targets);
+        out += ",\"l3_other_target\":";
+        out += option.l3_other_target ? "true" : "false";
+        out += "}";
     }
     out += "]}";
     return out;
 }
+
+// Lower case with forward slashes, for comparing the paths two parts of the program spell differently.
+std::string comparable_path(std::string text) {
+    for (char& c : text) {
+        if (c == '\\') c = '/';
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return text;
+}
+
+// L0: the declaration of every game of a Pegasus collection, found again by archive path.
+struct Declarations {
+    std::string root;
+    std::vector<poniaident::Declaration> list;
+    std::unordered_map<std::string, std::size_t> at;
+
+    bool load(const std::string& pegasus_root, std::string& err) {
+        root = pegasus_root;
+        poniaident::PegasusDeclareSummary summary;
+        if (!poniaident::declare_pegasus(root, list, summary, err)) return false;
+        for (std::size_t i = 0; i < list.size(); ++i) at.emplace(comparable_path(list[i].game), i);
+        return true;
+    }
+
+    const poniaident::Declaration* find(const std::string& archive) const {
+        namespace fs = std::filesystem;
+        if (at.empty()) return nullptr;
+        std::error_code ec;
+        std::string relative = fs::relative(fs::path(archive), fs::path(root), ec).generic_string();
+        if (ec || relative.empty() || relative.rfind("..", 0) == 0) relative = fs::path(archive).generic_string();
+        auto found = at.find(comparable_path(relative));
+        if (found == at.end()) found = at.find(comparable_path(fs::path(archive).generic_string()));
+        return found == at.end() ? nullptr : &list[found->second];
+    }
+};
+
+// The members of a Resolution as JSON object members (no braces), shared by `resolve` and the
+// `resolution` object of `scan` / `identify`.
+std::string json_resolution_members(const poniaident::Resolution& r) {
+    std::string out = "\"core\":\"" + json_escape(r.core) + "\",\"confidence\":\"" + r.confidence +
+                      "\",\"points\":" + std::to_string(r.points) + ",\"decided_by\":\"" +
+                      poniaident::layer_name(r.decided_by) + "\",\"reason\":" + json_message(r.reason_msg) +
+                      ",\"reason_text\":\"" + json_escape(r.reason) + "\",\"notes\":" + json_messages(r.notes) +
+                      ",\"layers\":[";
+    for (std::size_t k = 0; k < r.layers.size(); ++k) {
+        const poniaident::LayerAnswer& layer = r.layers[k];
+        out += std::string(k ? "," : "") + "{\"layer\":\"" + poniaident::layer_name(layer.layer) + "\",\"used\":" +
+               (layer.used ? "true" : "false") + ",\"core\":\"" + json_escape(layer.core) + "\",\"confidence\":\"" +
+               layer.confidence + "\"}";
+    }
+    out += "],\"options\":[";
+    for (std::size_t k = 0; k < r.options.size(); ++k) {
+        const poniaident::ResolvedCore& o = r.options[k];
+        out += std::string(k ? "," : "") + "{\"core\":\"" + json_escape(o.core) + "\",\"score\":" +
+               std::to_string(o.score) + ",\"declared\":" + (o.declared ? "true" : "false") + ",\"pinned\":" +
+               (o.pinned ? "true" : "false") + ",\"l1_rank\":" + std::to_string(o.l1_rank) + ",\"l1_rule\":" +
+               (o.l1_rule ? "true" : "false") + ",\"l2\":\"" + o.l2 + "\",\"l3\":\"" + o.l3 + "\",\"l3_ok\":" +
+               std::to_string(o.l3_ok) + ",\"l3_fails\":" + std::to_string(o.l3_fails) + ",\"l3_scope\":\"" +
+               o.l3_scope + "\",\"l3_targets\":" + json_array(o.l3_targets) + ",\"l3_other_target\":" +
+               (o.l3_other_target ? "true" : "false") + ",\"available\":" + (o.available ? "true" : "false") +
+               ",\"first_download\":" + (o.first_download ? "true" : "false") + "}";
+    }
+    out += "]";
+    return out;
+}
+
+// The romset names (lower case, no extension) of the .zip / .7z files a front end would look in
+// for an archive's dependencies: its own folder and every folder next to it under the same
+// collection root. Listings are kept per root.
+const std::vector<std::string>& archives_near(const std::string& archive) {
+    namespace fs = std::filesystem;
+    static std::unordered_map<std::string, std::vector<std::string>> cache;
+    const fs::path folder = fs::path(archive).parent_path();
+    const fs::path root = folder.has_parent_path() ? folder.parent_path() : folder;
+    const std::string key = root.generic_string() + "\n" + folder.generic_string();
+    auto found = cache.find(key);
+    if (found != cache.end()) return found->second;
+    std::vector<std::string> names;
+    auto add_folder = [&names](const fs::path& dir) {
+        std::error_code ec;
+        for (fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
+             !ec && it != end; it.increment(ec)) {
+            std::error_code type_ec;
+            if (!it->is_regular_file(type_ec)) continue;
+            std::string ext = it->path().extension().string();
+            for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (ext == ".zip" || ext == ".7z") names.push_back(poniaident::romset_name(it->path().string()));
+        }
+    };
+    add_folder(folder);
+    std::error_code ec;
+    for (fs::directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
+         !ec && it != end; it.increment(ec)) {
+        std::error_code type_ec;
+        if (it->is_directory(type_ec) && it->path() != folder) add_folder(it->path());
+    }
+    std::sort(names.begin(), names.end());
+    return cache.emplace(key, std::move(names)).first->second;
+}
+
+// The romsets an archive needs, from the L1 dependency table (by name, not by the dat: a dat of
+// another MAME version files the same roms under other sets). Each says whether a zip of that
+// name is near the archive (`found`) and how much the archive needs it (`needed`):
+//   no      found; or L2 matched the archive under its own name with nothing missing
+//   likely  a bios that is nowhere: games without their bios do not start
+//   maybe   a parent or device that is nowhere: most collections hold merged romsets that carry
+//           those files, so this only matters when the game does not start
+std::string json_dependencies(const std::vector<poniaident::Dependency>& deps,
+                              const poniaident::Identification& result) {
+    if (deps.empty()) return "[]";
+    const std::vector<std::string>& near = archives_near(result.path);
+    const poniaident::Candidate* best = result.candidates.empty() ? nullptr : &result.candidates.front();
+    const bool complete_as_itself =
+        best && best->name_match && best->missing.empty() && !best->split_package && best->needs.empty();
+    std::string out = "[";
+    for (std::size_t i = 0; i < deps.size(); ++i) {
+        const poniaident::Dependency& dep = deps[i];
+        const bool found = std::binary_search(near.begin(), near.end(), dep.name);
+        const char* needed = found || complete_as_itself ? "no" : (dep.kind == "bios" ? "likely" : "maybe");
+        out += std::string(i ? "," : "") + "{\"name\":\"" + json_escape(dep.name) + "\",\"kind\":\"" + dep.kind +
+               "\",\"found\":" + (found ? "true" : "false") + ",\"needed\":\"" + needed + "\"}";
+    }
+    out += "]";
+    return out;
+}
+
+// What scan and identify add to every archive when an L1 index is at hand: the romsets it needs
+// (dependencies) and the one core answer from every layer (resolution).
+struct Enrichment {
+    const poniaident::PlatformIndex* index = nullptr;
+    const Declarations* declarations = nullptr;
+    const poniaident::L3Results* l3 = nullptr;
+    poniaident::Target target = poniaident::Target::AndroidV7a;
+    bool allow_full_mame = true;
+};
+Enrichment g_enrich;
 
 // One archive as a JSON object; `type` is the NDJSON line type, empty for the plain document.
 void print_archive_json(const poniaident::Identification& result, const char* type) {
@@ -231,7 +375,23 @@ void print_archive_json(const poniaident::Identification& result, const char* ty
         if (c) std::printf(",");
         print_candidate_json(result.candidates[c]);
     }
-    std::printf("]}");
+    std::printf("]");
+    if (g_enrich.index) {
+        const poniaident::Platform platform = g_enrich.index->classify(result.path);
+        poniaident::ResolveInput in;
+        in.path = result.path;
+        in.target = g_enrich.target;
+        in.allow_full_mame = g_enrich.allow_full_mame;
+        in.declaration = g_enrich.declarations ? g_enrich.declarations->find(result.path) : nullptr;
+        in.platform = &platform;
+        in.identification = &result;
+        in.l3 = g_enrich.l3 && !g_enrich.l3->empty() ? g_enrich.l3 : nullptr;
+        const poniaident::Resolution resolution = poniaident::resolve_core(in);
+        std::printf(",\"dependencies\":%s,\"resolution\":{%s}",
+                    json_dependencies(g_enrich.index->dependencies(result.path), result).c_str(),
+                    json_resolution_members(resolution).c_str());
+    }
+    std::printf("}");
 }
 
 // The L3 files this run loaded, so a reordered core list can always be traced to its source.
@@ -709,15 +869,6 @@ struct ResolveSetup {
     bool json = false;
 };
 
-// Lower case with forward slashes, for comparing the paths two parts of the program spell differently.
-std::string comparable_path(std::string text) {
-    for (char& c : text) {
-        if (c == '\\') c = '/';
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-    return text;
-}
-
 int run_resolve(const std::string& target_path, const char* argv0, const ResolveSetup& setup) {
     namespace fs = std::filesystem;
     std::string err;
@@ -738,27 +889,11 @@ int run_resolve(const std::string& target_path, const char* argv0, const Resolve
     }
 
     // L0: the declaration of each game, from the Pegasus definition files.
-    std::vector<poniaident::Declaration> declarations;
-    std::unordered_map<std::string, std::size_t> declared_at;
-    if (!setup.pegasus_root.empty()) {
-        poniaident::PegasusDeclareSummary summary;
-        if (!poniaident::declare_pegasus(setup.pegasus_root, declarations, summary, err)) {
-            std::fprintf(stderr, "cannot read the Pegasus definitions: %s\n", err.c_str());
-            return 1;
-        }
-        for (std::size_t i = 0; i < declarations.size(); ++i) {
-            declared_at.emplace(comparable_path(declarations[i].game), i);
-        }
+    Declarations declarations;
+    if (!setup.pegasus_root.empty() && !declarations.load(setup.pegasus_root, err)) {
+        std::fprintf(stderr, "cannot read the Pegasus definitions: %s\n", err.c_str());
+        return 1;
     }
-    auto declaration_for = [&](const std::string& archive) -> const poniaident::Declaration* {
-        if (declared_at.empty()) return nullptr;
-        std::error_code rel_ec;
-        std::string relative = fs::relative(fs::path(archive), fs::path(setup.pegasus_root), rel_ec).generic_string();
-        if (rel_ec || relative.empty() || relative.rfind("..", 0) == 0) relative = fs::path(archive).generic_string();
-        auto found = declared_at.find(comparable_path(relative));
-        if (found == declared_at.end()) found = declared_at.find(comparable_path(fs::path(archive).generic_string()));
-        return found == declared_at.end() ? nullptr : &declarations[found->second];
-    };
 
     // L1: the romset name index.
     poniaident::PlatformIndex index;
@@ -838,7 +973,7 @@ int run_resolve(const std::string& target_path, const char* argv0, const Resolve
         in.target = setup.target;
         in.max_layer = static_cast<poniaident::Layer>(setup.max_layer);
         in.allow_full_mame = setup.allow_full_mame;
-        in.declaration = declaration_for(name);
+        in.declaration = declarations.find(name);
         if (setup.max_layer >= 1) {
             answer.platform = index.classify(name);
             in.platform = &answer.platform;
@@ -863,34 +998,10 @@ int run_resolve(const std::string& target_path, const char* argv0, const Resolve
                     kVersion, setup.max_layer, poniaident::target_name(setup.target));
         for (std::size_t i = 0; i < answers.size(); ++i) {
             const Answer& answer = answers[i];
-            const poniaident::Resolution& r = answer.resolution;
-            std::printf("%s{\"path\":\"%s\",\"romset\":\"%s\",\"core\":\"%s\",\"confidence\":\"%s\",\"points\":%d,"
-                        "\"decided_by\":\"%s\",\"reason\":%s,\"reason_text\":\"%s\",\"notes\":%s,",
-                        i ? "," : "", json_escape(answer.path).c_str(),
-                        json_escape(poniaident::romset_name(answer.path)).c_str(), json_escape(r.core).c_str(),
-                        r.confidence.c_str(), r.points, poniaident::layer_name(r.decided_by),
-                        json_message(r.reason_msg).c_str(), json_escape(r.reason).c_str(),
-                        json_messages(r.notes).c_str());
+            std::printf("%s{\"path\":\"%s\",\"romset\":\"%s\",", i ? "," : "", json_escape(answer.path).c_str(),
+                        json_escape(poniaident::romset_name(answer.path)).c_str());
             if (!answer.error.empty()) std::printf("\"error\":\"%s\",", json_escape(answer.error).c_str());
-            std::printf("\"layers\":[");
-            for (std::size_t k = 0; k < r.layers.size(); ++k) {
-                const poniaident::LayerAnswer& layer = r.layers[k];
-                std::printf("%s{\"layer\":\"%s\",\"used\":%s,\"core\":\"%s\",\"confidence\":\"%s\"}", k ? "," : "",
-                            poniaident::layer_name(layer.layer), layer.used ? "true" : "false",
-                            json_escape(layer.core).c_str(), layer.confidence.c_str());
-            }
-            std::printf("],\"options\":[");
-            for (std::size_t k = 0; k < r.options.size(); ++k) {
-                const poniaident::ResolvedCore& o = r.options[k];
-                std::printf("%s{\"core\":\"%s\",\"score\":%d,\"declared\":%s,\"pinned\":%s,\"l1_rank\":%d,"
-                            "\"l1_rule\":%s,\"l2\":\"%s\",\"l3\":\"%s\",\"l3_ok\":%u,\"l3_fails\":%u,"
-                            "\"l3_scope\":\"%s\",\"available\":%s,\"first_download\":%s}",
-                            k ? "," : "", json_escape(o.core).c_str(), o.score, o.declared ? "true" : "false",
-                            o.pinned ? "true" : "false", o.l1_rank, o.l1_rule ? "true" : "false", o.l2.c_str(),
-                            o.l3.c_str(), o.l3_ok, o.l3_fails, o.l3_scope.c_str(), o.available ? "true" : "false",
-                            o.first_download ? "true" : "false");
-            }
-            std::printf("]}");
+            std::printf("%s}", json_resolution_members(answer.resolution).c_str());
         }
         std::printf("]}\n");
         return 0;
@@ -1203,12 +1314,55 @@ int main(int argc, char** argv) {
         const std::string found = find_default_file(argv[0], "l3_results.tsv");
         if (!found.empty()) l3_paths.push_back(found);
     }
+    // The same results once more for the resolution below, which reads them on its own.
+    static poniaident::L3Results enrich_l3;
     for (const std::string& l3_path : l3_paths) {
-        if (!identifier.load_l3(l3_path, err)) {
+        if (!identifier.load_l3(l3_path, err) || !enrich_l3.load_tsv(l3_path, err)) {
             std::fprintf(stderr, "cannot load L3 results %s: %s\n", l3_path.c_str(), err.c_str());
             return 1;
         }
         g_l3_sources.push_back(l3_path);
+    }
+
+    // With an L1 index at hand (--index, or next to the program), every archive in the JSON also
+    // carries the romsets it needs and the one answer from every layer (L0 with --pegasus-root).
+    static poniaident::PlatformIndex enrich_index;
+    static Declarations enrich_declarations;
+    {
+        std::string path = index_path;
+        if (path.empty()) path = find_default_file(argv[0], "romset_to_sourcefile.pidx");
+        if (path.empty()) path = find_default_file(argv[0], "romset_to_sourcefile.tsv");
+        if (!path.empty()) {
+            if (!enrich_index.load_file(path, err)) {
+                std::fprintf(stderr, "cannot load platform index: %s\n", err.c_str());
+                return 1;
+            }
+            const bool text_index = path.size() > 4 && path.compare(path.size() - 4, 4, ".tsv") == 0;
+            std::vector<std::string> deps = deps_paths;
+            if (deps.empty() && text_index) {
+                const std::size_t slash = path.find_last_of("/\\");
+                const std::string sibling =
+                    (slash == std::string::npos ? std::string() : path.substr(0, slash + 1)) + "romset_dependencies.tsv";
+                if (file_exists(sibling)) deps.push_back(sibling);
+            }
+            for (const std::string& deps_path : deps) {
+                if (!enrich_index.load_dependencies_tsv(deps_path, err)) {
+                    std::fprintf(stderr, "cannot load dependencies: %s\n", err.c_str());
+                    return 1;
+                }
+            }
+            g_enrich.index = &enrich_index;
+        }
+        if (!pegasus_root.empty()) {
+            if (!enrich_declarations.load(pegasus_root, err)) {
+                std::fprintf(stderr, "cannot read the Pegasus definitions: %s\n", err.c_str());
+                return 1;
+            }
+            g_enrich.declarations = &enrich_declarations;
+        }
+        g_enrich.l3 = &enrich_l3;
+        g_enrich.target = build_target;
+        g_enrich.allow_full_mame = !no_full_mame;
     }
 
     std::vector<poniaident::Identification> results;

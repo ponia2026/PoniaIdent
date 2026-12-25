@@ -273,7 +273,29 @@ assert options[-1]["core"] == first and options[-1]["l3_verdict"] == "fails", op
 assert options[-1]["l3_fails"] == 3 and options[-1]["l3_ok"] == 0, options[-1]
 assert choice["core"] != first, choice
 assert any(n["code"] == "l3_fails_on_core" for n in choice["notes"]), choice["notes"]
+assert options[-1]["l3_targets"] == ["android-v8a"], options[-1]
 print("L3 reorder checks passed")
+PY
+
+echo "--- dependencies and resolution in the identify JSON ---"
+# With an L1 index, every archive also carries its dependencies and the one answer from every layer.
+printf 'alpha\tcapcom/cps1.cpp\n' > "$WORK/index.tsv"
+printf 'alpha\tnowhere_bios\tbios\n' > "$WORK/romset_dependencies.tsv"
+"$BIN" identify "$WORK/roms/alpha.zip" "${DATS[@]}" --index "$WORK/index.tsv" --l3 "$WORK/l3.tsv" \
+    --target android-v8a --json > "$WORK/one_resolved.json" 2>/dev/null
+python3 - "$WORK/one_resolved.json" "$(cat "$WORK/l3.tsv.first")" <<'PY'
+import json
+import sys
+
+archive = json.load(open(sys.argv[1], encoding="utf-8"))["archives"][0]
+deps = archive["dependencies"]
+assert len(deps) == 1 and deps[0]["name"] == "nowhere_bios" and deps[0]["kind"] == "bios", deps
+assert deps[0]["found"] is False and deps[0]["needed"] in ("likely", "no"), deps
+resolution = archive["resolution"]
+assert resolution["core"] and resolution["core"] != sys.argv[2], resolution   # the failing core is not first
+assert [layer["layer"] for layer in resolution["layers"]] == ["L0", "L1", "L2", "L3"], resolution["layers"]
+assert resolution["layers"][3]["used"] is True, resolution["layers"]
+print("dependency and resolution checks passed")
 PY
 
 echo "--- core choice ---"

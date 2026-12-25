@@ -53,6 +53,11 @@ struct L3Verdict {
     // "exact": this content on this core. "rollup": any content version of this set on this core,
     // the fallback once a dat update changed the content key; never better than medium.
     std::string scope;
+    // The builds the counts come from ("android-v8a"), sorted; lines that name none are not listed.
+    std::vector<std::string> targets;
+    // A build was asked for and none of the runs were on it: what runs on one build does not
+    // always run on another (other core builds), so such an answer is never better than medium.
+    bool other_target = false;
 };
 
 // The results file, dat/l3/l3_results.tsv, read by column name (order and extra columns do not
@@ -60,11 +65,13 @@ struct L3Verdict {
 //
 //   romset hash_algo hash core ok fails
 //
-// and, for people reading it, target (the build the runs were on), core_build, last_run and
-// source (the batch the runs came from). Lines with the same (romset, hash_algo, hash, core) add
-// up, whatever their target or batch. The hash algorithm is part of the key, so results of two
-// recipes never meet. The rollup (any content version of a set on a core) is built from the same
-// lines; there is no file of its own.
+// and target (the build the runs were on), core_build, last_run and source (the batch the runs
+// came from). Lines with the same (romset, hash_algo, hash, core) add up per target; a line with
+// no target counts for every target. Asked for a target, find answers from that target's runs
+// when there are any, and from all runs otherwise (other_target, capped at medium); asked for
+// none, from all runs. The hash algorithm is part of
+// the key, so results of two recipes never meet. The rollup (any content version of a set on a
+// core) is built from the same lines; there is no file of its own.
 class L3Results {
 public:
     bool load_tsv(const std::string& path, std::string& error);
@@ -72,18 +79,24 @@ public:
     std::size_t size() const { return rows_; }
     bool empty() const { return rows_ == 0; }
 
-    // False when no run was recorded for this content on this core.
+    // False when no run was recorded for this content on this core. `target` is a build name as
+    // target_name() spells it, or empty for any build.
     bool find(const std::string& romset, const std::string& hash_algo, const std::string& hash,
-              const std::string& core, L3Verdict& out) const;
+              const std::string& core, L3Verdict& out, const std::string& target = std::string()) const;
     // False when no run was recorded for any version of this set on this core.
-    bool find_rollup(const std::string& romset, const std::string& core, L3Verdict& out) const;
+    bool find_rollup(const std::string& romset, const std::string& core, L3Verdict& out,
+                     const std::string& target = std::string()) const;
 
 private:
-    struct Sum {
+    struct Counts {
         unsigned ok = 0;
         unsigned fails = 0;
     };
-    static void fill(const Sum& sum, const char* scope, L3Verdict& out);
+    struct Sum {
+        std::vector<std::pair<std::string, Counts>> by_target;  // in the order first seen
+        void add(const std::string& target, unsigned ok, unsigned fails);
+    };
+    static void fill(const Sum& sum, const char* scope, const std::string& target, L3Verdict& out);
 
     std::unordered_map<std::string, Sum> sums_;    // key: romset \t hash_algo \t hash \t core
     std::unordered_map<std::string, Sum> rollup_;  // key: romset \t core
@@ -112,6 +125,8 @@ L3Key l3_key_for(const Identification& result);
 // l3_fails_on_core, or l3_fails_on_core_rollup for an older content version). A dat match says
 // the files are right; a run says whether the core starts them. Calling it twice on the same
 // answer changes nothing the second time.
-void apply_l3(Identification& result, const L3Results& results);
+// `target` is the build the answer is for (target_name()); runs on other builds only are never
+// better than medium there.
+void apply_l3(Identification& result, const L3Results& results, const std::string& target = std::string());
 
 }  // namespace poniaident

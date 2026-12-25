@@ -281,8 +281,23 @@ What a candidate row carries (JSON names): `set`, `title`, `system`, `confidence
 `identifying`, `expected`, `missing`, `needs`, `split_package` / `needs_parent`, `revised` / `changed`, `merged` /
 `extras`, `alias` / `alias_exact`, `driver_status` / `baddump`, `crc_set_hash`. Each core option: `core`, `score`,
 `completeness`, `verified`, `driver_status`, `available`, `first_download`, `guess`, `l3_verdict`, `l3_ok`,
-`l3_fails`, `l3_scope`.
+`l3_fails`, `l3_scope`, `l3_targets`, `l3_other_target`.
 Each archive: `archive_hash` and `l3_key`. `certain` and `probable` are answers; `weak` and `unknown` are not.
+
+**With an L1 index at hand** (`--index`, or `romset_to_sourcefile.pidx` next to the program, as in the release
+packages), every archive of `scan` / `identify` JSON also carries, so a desktop tool needs one call:
+
+- `resolution`: the one answer from every layer, the same object `resolve` gives (`core`, `confidence`, `decided_by`,
+  `layers`, `options` with what each layer said). L0 comes in with `--pegasus-root`; the build is `--target`, and
+  `--no-full-mame` when it does not ship full MAME. **Take the core order from here**, not from `core_choice`:
+  `core_choice` is L2 alone, which says whether the files are right, not which core starts them. Against 225 playable
+  games, `core_choice` (full MAME on) put the right core first for 101; `resolution` for 209 without L3.
+- `dependencies`: the romsets the archive needs from the L1 table, `{name, kind, found, needed}`. `found`: a zip of
+  that name is in the archive's folder or a folder next to it under the same root. `needed`: `no` (found, or L2
+  matched the archive under its own name with nothing missing), `likely` (a bios that is nowhere: games without their
+  bios do not start), `maybe` (a parent or device that is nowhere: most collections hold merged romsets that carry
+  those files). Say `likely` plainly ("needs atarisy1"); keep `maybe` for when the game does not start. Against the
+  same games this flagged both games that failed for a missing bios, with one false `likely` and five `maybe`.
 
 ## L3: real runs (made and published by this project)
 
@@ -300,6 +315,11 @@ results are a data file of this repository, like the L1 index.
   source`, one line per batch, content and core. `ok` counts runs where the core started the game and ran it, `fails`
   the others. Lines of one `(romset, hash_algo, hash, core)` add up. Verdicts: every run started `high`, some
   `medium`, none `fails`; one run counts.
+- **Builds.** A core built for one system does not always behave like the same core built for another, so the
+  answer is for a build: the engine's `--target` (`Identifier::set_target`, `ResolveInput::target`). The runs of
+  that build answer when there are any; when only other builds were run, the answer is flagged `l3_other_target`,
+  is never better than `medium`, and `l3_targets` names the builds it comes from. Show that with the answer ("ran
+  on android-v8a"). A line with no `target` counts for every build.
 - **Rollup.** Built by the engine from the same lines: any content version of a set on a core, keyed `(romset,
   core)`. It answers where this content has no line (a dat update changed the key, or there is no L2 at all) and is
   never better than `medium`.

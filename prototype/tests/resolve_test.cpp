@@ -225,6 +225,29 @@ int main() {
         check(r.reason_msg.code == "resolve_proven", "reason: proven");
     }
 
+    // L3 on another build: runs measured on one build are a hint on another, and say where they come from.
+    {
+        L3Results results;
+        results.load_text("romset\thash_algo\thash\tcore\tok\tfails\ttarget\n"
+                          "x\t" + set_algo + "\th\tmame2010\t4\t0\tandroid-v8a\n");
+        const Identification id = identified("x", "h", {});
+        ResolveInput in;
+        in.path = "/roms/x.zip";
+        in.platform = &pacman;
+        in.identification = &id;
+        in.l3 = &results;
+        const Resolution here = resolve_core(in);
+        check(here.core == "mame2010" && here.confidence == "high" && !here.options.front().l3_other_target,
+              "on the build the runs were made on, they prove the core");
+        in.target = Target::WindowsX64;
+        const Resolution there = resolve_core(in);
+        const ResolvedCore& first = there.options.front();
+        check(there.core == "mame2010" && first.l3 == "medium" && first.l3_other_target &&
+                  first.l3_targets == std::vector<std::string>({"android-v8a"}),
+              "on another build they are a medium hint, naming the build they come from");
+        check(there.confidence == "low", "and the answer is less sure");
+    }
+
     // L3 failures: an exact failure beats a pinned choice, a rollup failure does not.
     {
         const Declaration pinned = declared("fbneo", "pegasus-game");

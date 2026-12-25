@@ -7,7 +7,13 @@
 - Every package (Windows too) now carries the data files that may be shipped: the L1 index as
   `romset_to_sourcefile.pidx` with its dependency table, `emuelec_systems.tsv` and `l3_results.tsv`. The program finds
   them next to itself, so `platform`, `declare` and `resolve --max-layer 1` work as unpacked.
-
+- With an L1 index at hand, `scan` / `identify` JSON gives every archive a `resolution` (the same answer as
+  `resolve`, L0 with `--pegasus-root`) and its `dependencies` from the L1 table with `found` and `needed`
+  (`no` / `likely` for a bios that is nowhere / `maybe` for a parent or device that is nowhere), so a desktop tool
+  takes the core order and the "needs this zip" hints from one call.
+- L3 answers per build: `find(..., target)`, `apply_l3(..., target)` and `resolve_core` use the runs of the build
+  asked for; runs on other builds only are flagged (`other_target`, `l3_other_target`), named (`targets`,
+  `l3_targets`) and never better than `medium`.
 - L3 is real runs this project makes and publishes itself, no longer data uploaded by users. The results are a
   tracked data file, `dat/l3/l3_results.tsv` (`romset hash_algo hash core ok fails target core_build last_run
   source`), under the same terms as the code. Verdicts come from the counts: every run started `high`, some `medium`,
