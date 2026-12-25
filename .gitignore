@@ -22,8 +22,10 @@ Thumbs.db
 dat/*
 !dat/MANIFEST.json
 !dat/README.md
-# Real-run (L3) batches and aggregates are user contributed data: never in the repository.
-dat/l3/
+# Results of real runs (L3) are made by this project and published here, like the L1 index.
+!dat/l3/
+dat/l3/*
+!dat/l3/*.tsv
 # The L1 index holds only romset -> driver file facts, so its text form is tracked. The binary
 # .pidx is built from it (poniaident platform --write-index) and stays out like other build output.
 !dat/index/

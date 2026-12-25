@@ -244,7 +244,7 @@ print("identify folder aware checks passed")
 PY
 
 echo "--- L3 results reorder cores ---"
-# Through the whole identify path (fallbacks included): a core reported to fail on this content
+# Through the whole identify path (fallbacks included): a core real runs show failing on this content
 # has to end up behind the others, not stay first because the list was short when L3 was applied.
 python3 - "$WORK/one.json" "$WORK/l3.tsv" <<'PY'
 import json
@@ -256,9 +256,9 @@ options = [o["core"] for o in archive["core_choice"]["options"]]
 assert key["hash"] and key["romset"] == "alpha", key
 assert len(options) > 1, options
 with open(sys.argv[2], "w", encoding="utf-8") as out:
-    out.write("romset\tcrc_set_hash\thash_algo\tcore\tcore_hash\tverdict\tusers\tinstalls\tok_ratio\n")
-    out.write("\t".join([key["romset"], key["hash"], key["hash_algo"], options[0], "aaaaaaaaaaaaaaaa",
-                         "fails", "3", "3", "0.0"]) + "\n")
+    out.write("romset\thash_algo\thash\tcore\tok\tfails\ttarget\tsource\n")
+    out.write("\t".join([key["romset"], key["hash_algo"], key["hash"], options[0], "0", "3",
+                         "android-v8a", "smoke"]) + "\n")
 open(sys.argv[2] + ".first", "w").write(options[0])
 PY
 "$BIN" identify "$WORK/roms/alpha.zip" "${DATS[@]}" --l3 "$WORK/l3.tsv" --json > "$WORK/one_l3.json" 2>/dev/null
@@ -270,7 +270,7 @@ choice = json.load(open(sys.argv[1], encoding="utf-8"))["archives"][0]["core_cho
 first = sys.argv[2]
 options = choice["options"]
 assert options[-1]["core"] == first and options[-1]["l3_verdict"] == "fails", options
-assert options[-1]["l3_users"] == 3, options[-1]
+assert options[-1]["l3_fails"] == 3 and options[-1]["l3_ok"] == 0, options[-1]
 assert choice["core"] != first, choice
 assert any(n["code"] == "l3_fails_on_core" for n in choice["notes"]), choice["notes"]
 print("L3 reorder checks passed")

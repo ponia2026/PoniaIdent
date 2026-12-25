@@ -10,14 +10,15 @@ Data provenance and licensing for the files you ship are in [`Migration.md`](Mig
 | **L0** front end declaration | which core does the front end itself name? | `metadata.pegasus.txt`, `gamelist.xml`, folder names | under 100 ms | PoniaEmu, PoniaMDM |
 | **L1** platform attribution | which hardware platform is this romset, and which cores to try? | the archive **file name** only | a few ms, index loads in about 5 ms | PoniaEmu, PoniaMDM |
 | **L2** dat check | does the content match what a core expects? | every zip's directory (names, sizes, crc32) against a dat | seconds, plus a 15 MB answer pack | PoniaMDM (desktop) |
-| **L3** real run | does the core actually load it? | a core and the rom | minutes to hours | PoniaMDM (desktop) |
+| **L3** real run | does the core actually load it? | `dat/l3/l3_results.tsv`, runs this project made | a few ms | anyone; with L2 by content, without it by romset name |
 
 **PoniaEmu uses L0 and L1 only**, through `resolve_core` with `max_layer = L1` (below). It ships the L1 index (about
 1.2 MB), not the 15 MB answer pack, and never opens an archive.
 On Android every file opened through the storage framework costs 5 to 20 ms, so L2 (which opens every zip) would add a
 minute per scan; L0 and L1 read only names. The price is that PoniaEmu does not verify ROM content: a romset with the
-right name but wrong files is only caught when the core refuses it. L2 and L3 belong to the desktop tool, which writes
-its findings back into the front end's metadata.
+right name but wrong files is only caught when the core refuses it. L2 belongs to the desktop tool, which writes its
+findings back into the front end's metadata. L3 can be read without L2: by romset name it gives the rollup (any
+content version of the set on a core, never better than `medium`).
 
 ## One answer: `resolve_core` (L0 to L3)
 
@@ -37,7 +38,7 @@ in.allow_full_mame = true;                   // the build ships mamearcade (neve
 in.declaration = &declaration;               // L0: this game's Declaration, or nullptr
 in.platform = &index.classify(in.path);      // L1
 // in.identification = &identification;      // L2: Identifier::identify(), desktop tools
-// in.l3 = &results;                         // L3: published results (without L2, the rollup by romset name)
+// in.l3 = &results;                         // L3: dat/l3/l3_results.tsv (without L2, the rollup by romset name)
 const poniaident::Resolution r = poniaident::resolve_core(in);
 // r.core        "mame2003_plus"
 // r.confidence  high | medium | low | none
@@ -268,57 +269,43 @@ ident.scan_tree(root, all, errors, sink);           // a folder tree, folder by 
 What a candidate row carries (JSON names): `set`, `title`, `system`, `confidence`, `completeness`, `purity`, `matched`,
 `identifying`, `expected`, `missing`, `needs`, `split_package` / `needs_parent`, `revised` / `changed`, `merged` /
 `extras`, `alias` / `alias_exact`, `driver_status` / `baddump`, `crc_set_hash`. Each core option: `core`, `score`,
-`completeness`, `verified`, `driver_status`, `available`, `first_download`, `guess`, `l3_verdict`, `l3_users`,
-`l3_installs`.
+`completeness`, `verified`, `driver_status`, `available`, `first_download`, `guess`, `l3_verdict`, `l3_ok`,
+`l3_fails`, `l3_scope`.
 Each archive: `archive_hash` and `l3_key`. `certain` and `probable` are answers; `weak` and `unknown` are not.
 
-## L3: real runs (samplers and the published aggregate)
+## L3: real runs (made and published by this project)
 
-The engine does not run cores. It names the content a run belongs to, and reads what samplers reported
-(`<poniaident/l3.h>`; the full design is in `docs/17`, the report format in `schema/l3-report-v1.json`).
+The engine does not run cores. It names the content a run belongs to, and reads the results of runs this project made
+itself on real hardware (`<poniaident/l3.h>`). There is no upload from users and no identity of any kind: the
+results are a data file of this repository, like the L1 index.
 
-- **Content key.** `l3_key_for(result)` (and `l3_key` in the JSON) is what a sampler reports under. A `certain` match
-  uses `crc_set_hash`, the set as its dat defines it (`crc32-sorted-sha256-16@1`), so two users with the same complete
-  set share a key however their zips are packed. Anything else uses `archive_hash`, what the archive holds
+- **Content key.** `l3_key_for(result)` (and `l3_key` in the JSON) is what a run is recorded under. A `certain` match
+  uses `crc_set_hash`, the set as its dat defines it (`crc32-sorted-sha256-16@1`), so the same complete set shares a
+  key however its zips are packed. Anything else uses `archive_hash`, what the archive holds
   (`crc32-archive-sorted-sha256-16@1`; folders, empty files and `.txt .nfo .md .dat .xml .json .ini .cfg` side files
-  do not count). The key is always named after the **identified set**, never after the user's file name. An empty key
-  (nothing identified, a bios, a set name outside `[a-z0-9_]`) means: do not report this run.
-- **Identity.** A person is `user_id` (`u_` + 26 Crockford Base32 characters, pure random) in an `identity.json` every
-  Ponia product on the machine shares; a machine is `install_id`. `user_token` proves a withdrawal and never travels
-  in a batch. Details: `docs/19 §6`.
-- **Recording.** `prototype/tools/l3_client_reference.py` is the reference a sampler copies: results go to a local
-  queue first, a batch is exported on request, nothing is sent anywhere. The rules a batch must follow live in
-  `prototype/tools/l3_contract.py` (mirroring the schema; also checked against the schema file itself when the
-  `jsonschema` package is installed), so no path, machine name or account can enter a report. One run belongs to one
-  archive. Device specs stay local unless the batch is exported with device consent. Uploading is not built yet.
-- **Aggregating.** `prototype/tools/l3_aggregate.py` turns batches into `l3_results.tsv`, `l3_results_rollup.tsv` and
-  `MANIFEST.json`. The exact key is `(romset, crc_set_hash, hash_algo, core)`: the core binary is not in it (each rebuild
-  would otherwise need its own three people), it is summed up as `builds` and `trusted` instead. romset stays in it,
-  because MAME style cores pick the machine by set name. One vote per person: each user's own ok share (only `ok`
-  counts; `partial` does not), averaged over users. A row is published with at least 3 users and 3 installs. Verdicts
-  are `high` (>= 0.90), `medium` (>= 0.50) and `fails`; an untrusted row (no sampler could read its core binary) is
-  never `high`. `--commercial-only` keeps only batches whose consent allows commercial use.
-- **Rollup.** `l3_results_rollup.tsv`, keyed `(romset, core)` over every content version, is what is left to say after
-  a dat update changed a content key. It is used only where the exact file has no line, never better than `medium`.
-- **Where the published results come from.** A daily job in the private repository `ponia2026/PoniaIdentL3` pulls
-  raw reports from the ingest side (`GET /v1/export`, `schema/README.md`), keeps a private twelve month archive, and
-  publishes the aggregate to the `l3-data` release of this repository: `l3_results.tsv.gz`, `l3_results_rollup.tsv.gz`,
-  `MANIFEST.json`, and the same three with `_commercial` for the data line a commercial product may read. Download,
-  decompress, and load. The manifest's `received_window` says which days the results cover. No identifier is
-  published.
-- **Using it.** `ident.load_l3("l3_results.tsv", err)` and `ident.load_l3_rollup("l3_results_rollup.tsv", err)`
-  (CLI: `--l3`, `--l3-rollup`, or the same file names in `$PONIA_DAT_DIR`; `--no-l3` loads none; the JSON names what
-  was loaded in `l3_sources`). Columns are read by header name. Each core option then carries `l3_verdict` /
-  `l3_users` / `l3_installs` / `l3_scope` (`exact` or `rollup`), and a core the content is reported to fail on is moved
-  behind the others with the note `l3_fails_on_core` (or `l3_fails_on_core_rollup`). A dat match says the files are
-  right; a failing run says this core still does not start them.
-- **Provenance and licensing.** A content key is only a name in the vocabulary of one dat: the same set has different
-  `crc_set_hash` values under MAME's list and under FBNeo's. Both lists are inputs the operator obtains themselves
-  (`dat/README.md`, `dat/MANIFEST.json`); the repository and its releases ship neither. FBNeo's terms are
-  non-commercial, so a paid product must not bundle an FBNeo dat or a pack built from it — it reads the user's own
-  file, or answers with `archive_hash` keys. The published `l3_results.tsv` therefore starts with `#` lines naming
-  the dat source, and `MANIFEST.json` carries the same notice; the engine skips `#` lines, so a consumer that only
-  wants the rows is unaffected.
+  do not count). The key is always named after the **identified set**, never after the file name. An empty key
+  (nothing identified, a bios, a set name outside `[a-z0-9_]`) means the run is not recorded.
+- **The file.** `dat/l3/l3_results.tsv`, columns `romset hash_algo hash core ok fails target core_build last_run
+  source`, one line per batch, content and core. `ok` counts runs where the core started the game and ran it, `fails`
+  the others. Lines of one `(romset, hash_algo, hash, core)` add up. Verdicts: every run started `high`, some
+  `medium`, none `fails`; one run counts.
+- **Rollup.** Built by the engine from the same lines: any content version of a set on a core, keyed `(romset,
+  core)`. It answers where this content has no line (a dat update changed the key, or there is no L2 at all) and is
+  never better than `medium`.
+- **Adding runs.** Run the games (on Android: start the player directly for a fixed number of frames and read from
+  its log which core ran and how far; a run counts as `ok` only when both are there), scan the same
+  archives with `poniaident scan <folder> -r --json`, and write one CSV line per run (`file,core,result`). Then
+  `prototype/tools/l3_add_runs.py dat/l3/l3_results.tsv scan.json runs.csv --source <batch> --target <build>`.
+  A batch added again under the same name replaces itself. The first batch, `arcade-pegasus-mame`, holds 331 runs of
+  230 MAME family romsets on an Android 64-bit box.
+- **Using it.** `ident.load_l3("l3_results.tsv", err)` (CLI: `--l3`, or `l3_results.tsv` in `$PONIA_DAT_DIR` or next
+  to the program; `--no-l3` loads none; the JSON names what was loaded in `l3_sources`). Each core option then carries
+  `l3_verdict` / `l3_ok` / `l3_fails` / `l3_scope` (`exact` or `rollup`): a core every run started on goes first (note
+  `l3_proven_on_core`), a core none did goes behind the others (`l3_fails_on_core`, `l3_fails_on_core_rollup`).
+  `resolve_core` reads the same file for its L3 layer.
+- **Licensing.** The results are facts this project measured: romset names, content hashes, core names and counts.
+  They are under the same terms as the code, `AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial` (see
+  `Migration.md`). A content key is a name in the vocabulary of one dat, but the file carries no dat content.
 
 ## Messages and translation
 

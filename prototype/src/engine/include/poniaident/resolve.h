@@ -75,7 +75,8 @@ struct ResolvedCore {
     bool l1_rule = false;   // that order comes from a driver rule
     std::string l2;         // verified | partial | weak; empty = no dat vouches for it
     std::string l3;         // high | medium | fails; empty = nothing reported
-    unsigned l3_users = 0;
+    unsigned l3_ok = 0;     // runs that started
+    unsigned l3_fails = 0;  // runs that did not
     std::string l3_scope;   // exact | rollup
     bool available = false;       // the front end ships this core
     bool first_download = false;  // non-commercial license: first download only

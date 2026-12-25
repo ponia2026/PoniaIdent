@@ -33,9 +33,11 @@ How a front end calls all of this: [`INTEGRATION.md`](INTEGRATION.md).
 | `romset_to_sourcefile.tsv` / `.pidx` | romset name -> MAME driver file (`sf2ce` -> `capcom/cps1.cpp`) | `mame -listxml`, MAME 0.289 | GPL-2.0-or-later (BSD-3-Clause for parts) |
 | `romset_dependencies.tsv` (packed into the `.pidx`) | romset name -> the romsets it needs (`primglex` -> `namcoc76`, `mslug` -> `neogeo`), with a kind | `mame -listxml`, MAME 0.289 (`cloneof`, `romof`, `device_ref`) | GPL-2.0-or-later (BSD-3-Clause for parts) |
 | `emuelec_systems.tsv` | system names and core lists per EmuELEC release | upstream `es_systems.cfg` (v3.9 to v4.7) / `es_systems.json` (v4.8), under `packages/sx05re/emuelec-emulationstation/config/` at each tag | GPL-2.0-or-later (EmuELEC original files, per the EmuELEC README); see §6.1 for the distribution's extra terms |
+| `l3_results.tsv` (`dat/l3/`) | L3: romset name + content hash + core -> how many real runs started and how many did not, per batch and build | runs this project made on its own hardware (`prototype/tools/l3_add_runs.py`) | this project's own measurements: `AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial`, like the code |
 
-Both files hold facts only: names, file paths and core names. They hold **no ROM lists, no
-CRC values, no descriptions and no game titles.**
+These files hold facts only: names, file paths, core names, and for L3 a 16 digit content hash and
+run counts. They hold **no ROM lists, no CRC values of single files, no descriptions and no game
+titles**, and no information about any person or machine.
 
 ## 3. Why shipping them is fine for a free, open source front end
 

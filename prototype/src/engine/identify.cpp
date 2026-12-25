@@ -276,10 +276,6 @@ bool Identifier::load_l3(const std::string& path, std::string& err) {
     return impl_->l3.load_tsv(path, err);
 }
 
-bool Identifier::load_l3_rollup(const std::string& path, std::string& err) {
-    return impl_->l3.load_rollup_tsv(path, err);
-}
-
 std::size_t Identifier::set_count() const { return impl_->total_sets; }
 
 std::vector<std::string> Identifier::dats() const {

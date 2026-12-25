@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
 // Copyright (c) 2026 Ponia
-// L3: content keys, the published aggregate, and how it reorders the cores of an L2 answer.
+// L3: content keys, the results of real runs, and how they reorder the cores of an L2 answer.
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -35,8 +35,20 @@ poniaident::Candidate certain_set(const char* set, const char* hash) {
     return c;
 }
 
-const char* kHeader =
-    "romset\tcrc_set_hash\thash_algo\tcore\tcore_hash\tverdict\tusers\tinstalls\tok_ratio\tfirst_seen\tlast_seen\tschema\n";
+const char* kHeader = "romset\thash_algo\thash\tcore\tok\tfails\ttarget\tcore_build\tlast_run\tsource\n";
+
+// One results line: romset, algorithm, hash, core, ok runs, failed runs.
+std::string line(const std::string& romset, const std::string& algo, const std::string& hash, const std::string& core,
+                 int ok, int fails) {
+    return romset + "\t" + algo + "\t" + hash + "\t" + core + "\t" + std::to_string(ok) + "\t" + std::to_string(fails) +
+           "\tandroid-v8a\t\t2026-12-25\tbatch1\n";
+}
+
+std::size_t count_notes(const poniaident::Identification& id, const char* code) {
+    std::size_t n = 0;
+    for (const poniaident::Message& note : id.core_choice.notes) n += note.code == code;
+    return n;
+}
 
 }  // namespace
 
@@ -68,142 +80,101 @@ int main() {
     }
     check(counts_in_archive_hash("cfg.d/rom", 10), "a dot in a folder name is not an extension");
 
-    check(l3_verdict_for(0.95) == "high" && l3_verdict_for(0.90) == "high", "high threshold");
-    check(l3_verdict_for(0.5) == "medium" && l3_verdict_for(0.89) == "medium", "medium band");
-    check(l3_verdict_for(0.49) == "fails", "fails below one half");
+    // Verdicts come from the counts alone: one run counts, there is no threshold.
+    check(l3_verdict_for(1, 0) == "high", "every run started: high");
+    check(l3_verdict_for(3, 1) == "medium", "some started, some not: medium");
+    check(l3_verdict_for(0, 2) == "fails", "none started: fails");
 
-    // Published file. fbneo has two binaries for one content: the same person can be behind
-    // both, so users take the larger line instead of adding up.
-    const std::string table =
-        std::string("# l3 results\n") + kHeader +
-        "sf2ce\t1111222233334444\t" + set_algo + "\tfbneo\taaaaaaaaaaaaaaaa\tfails\t6\t7\t0.1000\ta\tb\tponiaident.l3/1\n"
-        "sf2ce\t1111222233334444\t" + set_algo + "\tfbneo\tbbbbbbbbbbbbbbbb\tfails\t4\t4\t0.3500\ta\tb\tponiaident.l3/1\n"
-        "sf2ce\t1111222233334444\t" + set_algo + "\tmame2003_plus\taaaaaaaaaaaaaaaa\thigh\t8\t9\t1.0000\ta\tb\tponiaident.l3/1\n"
-        "sf2ce\t1111222233334444\t" + archive_algo + "\tmame2010\tcccccccccccccccc\thigh\t9\t9\t1.0\tx\ty\tz\n"
-        "untrusted\t5555666677778888\t" + set_algo + "\tfbneo\t\tmedium\t5\t5\t1.0\tx\ty\tz\n"
-        "broken\trow\n"
-        "bad\t1111222233334444\t" + set_algo + "\tfbneo\tx\tfails\t0\t3\t0.5\tx\ty\tz\n"
-        "bad\t1111222233334444\t" + set_algo + "\tfbneo\tx\tfails\t3\t3\t1.5\tx\ty\tz\n";
+    // The results file: lines with the same key add up, whatever their target or batch.
+    const std::string table = std::string("# real runs\n") + kHeader +
+                              line("sf2ce", set_algo, "1111222233334444", "fbneo", 0, 2) +
+                              line("sf2ce", set_algo, "1111222233334444", "fbneo", 0, 1) +
+                              line("sf2ce", set_algo, "1111222233334444", "mame2003_plus", 2, 0) +
+                              line("sf2ce", archive_algo, "1111222233334444", "mame2010", 1, 0) +
+                              "broken\trow\n" +
+                              line("bad", set_algo, "9999", "fbneo", 0, 0) +   // no run at all
+                              "bad\t" + set_algo + "\t9999\tfbneo\tx\t1\tandroid-v8a\t\t\t\n";  // not a number
     L3Results results;
-    check(results.load_text(table) == 5, "valid rows are read, the rest skipped");
+    check(results.load_text(table) == 4, "valid lines are read, the rest skipped");
 
     L3Verdict verdict;
     check(results.find("sf2ce", set_algo, "1111222233334444", "fbneo", verdict), "found");
-    check(verdict.users == 6, "users of two binaries take the larger line, never the sum");
-    check(verdict.installs == 7, "installs of two binaries take the larger line too");
-    check(verdict.scope == "exact", "an exact line says so");
-    check(verdict.ok_ratio > 0.199 && verdict.ok_ratio < 0.201, "ok ratio weighted by users");
-    check(verdict.verdict == "fails", "combined verdict");
+    check(verdict.ok == 0 && verdict.fails == 3 && verdict.verdict == "fails" && verdict.scope == "exact",
+          "two lines of one key add up");
+    check(results.find("sf2ce", set_algo, "1111222233334444", "mame2003_plus", verdict) && verdict.verdict == "high",
+          "every run started");
     check(!results.find("sf2ce", set_algo, "1111222233334444", "mame2010", verdict),
-          "a row under another hash algorithm is a different content");
+          "a line under another hash algorithm is a different content");
     check(!results.find("sf2ce", set_algo, "9999222233334444", "fbneo", verdict), "other content, no answer");
-    check(results.find("untrusted", set_algo, "5555666677778888", "fbneo", verdict) && verdict.verdict == "medium",
-          "a source that could not read its core is never high");
+    check(!results.find("bad", set_algo, "9999", "fbneo", verdict), "a line without a valid run is skipped");
 
-    // Columns are found by name: another order and an extra column read the same.
+    // Columns are found by name: another order and extra columns read the same.
     {
         L3Results reordered;
-        const std::string text =
-            "ok_ratio\tcore\tromset\tusers\tinstalls\tcrc_set_hash\textra\thash_algo\tcore_hash\n"
-            "0.95\tfbneo\tkof98\t4\t5\t9999888877776666\tzzz\t" + set_algo + "\tdddddddddddddddd\n";
+        const std::string text = std::string("fails\tcore\textra\tromset\tok\thash\thash_algo\n") +
+                                 "1\tfbneo\tzzz\tkof98\t3\t9999888877776666\t" + set_algo + "\n";
         check(reordered.load_text(text) == 1, "a reordered header is understood");
-        check(reordered.find("kof98", set_algo, "9999888877776666", "fbneo", verdict) && verdict.users == 4 &&
-                  verdict.installs == 5 && verdict.verdict == "high",
+        check(reordered.find("kof98", set_algo, "9999888877776666", "fbneo", verdict) && verdict.ok == 3 &&
+                  verdict.fails == 1 && verdict.verdict == "medium",
               "values come from the named columns");
         L3Results missing_column;
-        check(missing_column.load_text("romset\tcrc_set_hash\thash_algo\tcore\tcore_hash\tinstalls\tok_ratio\n"
-                                       "a\tb\tc\td\te\t5\t1.0\n") == 0,
-              "a header without the users column is refused as a whole");
-        L3Results no_trust;
-        check(no_trust.load_text("romset\tcrc_set_hash\thash_algo\tcore\tusers\tinstalls\tok_ratio\n"
-                                 "a\tb\tc\td\t5\t5\t1.0\n") == 0,
-              "a header with neither trusted nor core_hash is refused: trust cannot be told");
+        check(missing_column.load_text("romset\thash_algo\thash\tcore\tok\na\tb\tc\td\t1\n") == 0,
+              "a header without the fails column is refused as a whole");
+        L3Results old_layout;
+        check(old_layout.load_text("romset\tcrc_set_hash\thash_algo\tcore\tusers\tinstalls\tok_ratio\ttrusted\n"
+                                   "a\tb\tc\td\t5\t5\t1.0\t1\n") == 0,
+              "a file of the former aggregate layout is not a results file");
     }
 
-    // The current layout: the core binary is out of the key; builds and trusted say what is behind it.
+    // Rollup: any version of a set on a core, built from the same lines, never better than medium.
     {
-        L3Results current;
-        const std::string text =
-            "romset\tcrc_set_hash\thash_algo\tcore\tverdict\tusers\tinstalls\tok_ratio\tbuilds\ttrusted\n"
-            "sf2\t1234123412341234\t" + set_algo + "\tfbneo\thigh\t4\t4\t1.0\t2\t1\n"
-            "sf2\t1234123412341234\t" + set_algo + "\tmame2010\thigh\t3\t3\t1.0\t0\t0\n";
-        check(current.load_text(text) == 2, "the current layout is read");
-        check(current.find("sf2", set_algo, "1234123412341234", "fbneo", verdict) && verdict.verdict == "high" &&
-                  verdict.users == 4,
-              "a trusted line can be high");
-        check(current.find("sf2", set_algo, "1234123412341234", "mame2010", verdict) && verdict.verdict == "medium",
-              "trusted 0 holds a line at medium even with a perfect ratio");
-    }
-
-    // Rollup: any version of a set on a core. Never better than medium, and the two files cannot be
-    // loaded the wrong way round.
-    {
-        const std::string rollup_text =
-            std::string("# rollup\n") +
-            "romset\tcore\tverdict\tusers\tinstalls\tok_ratio\tcontents\tbuilds\ttrusted\n"
-            "sf2\tfbneo\tmedium\t9\t9\t1.0\t3\t2\t1\n"
-            "sf2\tmame2003_plus\tfails\t5\t6\t0.1\t2\t1\t1\n";
         L3Results rolled;
-        check(rolled.load_rollup_text(rollup_text) == 2 && rolled.rollup_size() == 2 && rolled.size() == 0,
-              "a rollup file is read as rollup");
-        check(rolled.find_rollup("sf2", "fbneo", verdict) && verdict.verdict == "medium" && verdict.scope == "rollup",
-              "a perfect rollup line is still only medium");
-        check(rolled.find_rollup("sf2", "mame2003_plus", verdict) && verdict.verdict == "fails" &&
-                  verdict.installs == 6,
-              "a failing rollup line stays fails");
-        L3Results wrong_way;
-        check(wrong_way.load_rollup_text(table) == 0, "an exact file is not taken for a rollup");
-        check(wrong_way.load_text(rollup_text) == 0, "a rollup file is not taken for exact results");
+        rolled.load_text(std::string(kHeader) + line("sf2", set_algo, "aaaa", "fbneo", 4, 0) +
+                         line("sf2", archive_algo, "bbbb", "fbneo", 2, 0) +
+                         line("sf2", set_algo, "aaaa", "mame2003_plus", 0, 2));
+        check(rolled.find_rollup("sf2", "fbneo", verdict) && verdict.ok == 6 && verdict.verdict == "medium" &&
+                  verdict.scope == "rollup",
+              "a rollup of only good runs is still only medium");
+        check(rolled.find_rollup("sf2", "mame2003_plus", verdict) && verdict.verdict == "fails",
+              "a failing rollup stays fails");
 
         // An answer whose content key has no exact line: the rollup decides, and reorders too.
-        L3Results both = rolled;
-        both.load_text(table);
         Identification newer;
         newer.path = "/roms/sf2.zip";
         newer.archive_hash = "1212121212121212";
         newer.candidates.push_back(certain_set("sf2", "abababababababab"));  // a key no exact line has
         newer.core_choice.core = "mame2003_plus";
         newer.core_choice.options = {option("mame2003_plus"), option("fbneo")};
-        apply_l3(newer, both);
+        apply_l3(newer, rolled);
         const std::vector<CoreOption>& o = newer.core_choice.options;
         check(o[0].core == "fbneo" && o[0].l3_scope == "rollup" && o[0].l3_verdict == "medium",
               "the rollup answer comes first when it runs");
-        check(o[1].core == "mame2003_plus" && o[1].l3_verdict == "fails" && o[1].l3_scope == "rollup",
+        check(o[1].core == "mame2003_plus" && o[1].l3_verdict == "fails" && o[1].l3_fails == 2,
               "a rollup fails moves the core last");
-        std::size_t rollup_notes = 0;
-        for (const Message& note : newer.core_choice.notes) rollup_notes += note.code == "l3_fails_on_core_rollup";
-        check(rollup_notes == 1, "the move says it comes from an older version of the set");
-        apply_l3(newer, both);
-        rollup_notes = 0;
-        for (const Message& note : newer.core_choice.notes) rollup_notes += note.code == "l3_fails_on_core_rollup";
-        check(rollup_notes == 1 && newer.core_choice.options[0].core == "fbneo",
+        check(count_notes(newer, "l3_fails_on_core_rollup") == 1, "the move says it comes from an older version");
+        apply_l3(newer, rolled);
+        check(count_notes(newer, "l3_fails_on_core_rollup") == 1 && newer.core_choice.options[0].core == "fbneo",
               "applying twice changes nothing the second time");
     }
 
     // A core real runs prove goes first even when no core fails; the others keep their order.
     {
         L3Results proven;
-        proven.load_text(std::string(kHeader) +
-                         "stv1\th1\t" + set_algo + "\tmame2003_plus\tx\thigh\t5\t5\t1.0\ta\tb\tc\n");
+        proven.load_text(std::string(kHeader) + line("stv1", set_algo, "h1", "mame2003_plus", 5, 0));
         Identification run;
         run.candidates.push_back(certain_set("stv1", "h1"));
         run.core_choice.core = "mamearcade";
         run.core_choice.options = {option("mamearcade"), option("fbneo"), option("mame2003_plus")};
         apply_l3(run, proven);
         const std::vector<CoreOption>& p = run.core_choice.options;
-        check(p[0].core == "mame2003_plus" && p[0].l3_verdict == "high", "a proven core goes first");
+        check(p[0].core == "mame2003_plus" && p[0].l3_verdict == "high" && p[0].l3_ok == 5, "a proven core goes first");
         check(p[1].core == "mamearcade" && p[2].core == "fbneo", "the other cores keep their order");
         check(run.core_choice.core == "mame2003_plus", "the choice follows the proven core");
-        std::size_t proven_notes = 0;
-        for (const Message& note : run.core_choice.notes) proven_notes += note.code == "l3_proven_on_core";
-        check(proven_notes == 1, "the move is explained");
+        check(count_notes(run, "l3_proven_on_core") == 1, "the move is explained");
         apply_l3(run, proven);
-        proven_notes = 0;
-        for (const Message& note : run.core_choice.notes) proven_notes += note.code == "l3_proven_on_core";
-        check(proven_notes == 1 && run.core_choice.options[0].core == "mame2003_plus",
+        check(count_notes(run, "l3_proven_on_core") == 1 && run.core_choice.options[0].core == "mame2003_plus",
               "applying twice changes nothing the second time");
 
-        // A proven core that is already first changes nothing.
         Identification already;
         already.candidates.push_back(certain_set("stv1", "h1"));
         already.core_choice.core = "mame2003_plus";
@@ -213,7 +184,7 @@ int main() {
               "a proven core that is already first adds no note");
     }
 
-    // An L2 answer whose first core is reported to fail: it moves behind the one that runs.
+    // An L2 answer whose first core fails: it moves behind the one that runs.
     Identification answer;
     answer.path = "/roms/Street Fighter II.zip";
     answer.archive_hash = "abcdefabcdefabcd";
@@ -229,15 +200,15 @@ int main() {
     apply_l3(answer, results);
     const std::vector<CoreOption>& options = answer.core_choice.options;
     check(options.size() == 3, "no option is dropped");
-    check(options[0].core == "mame2003_plus" && options[0].l3_verdict == "high" && options[0].l3_users == 8,
-          "the core that runs comes first, with its verdict");
-    check(options[1].core == "mame2010" && options[1].l3_verdict.empty(), "an unreported core keeps its place");
-    check(options[2].core == "fbneo" && options[2].l3_verdict == "fails" && options[2].l3_users == 6,
+    check(options[0].core == "mame2003_plus" && options[0].l3_verdict == "high" && options[0].l3_ok == 2,
+          "the core that runs comes first, with its counts");
+    check(options[1].core == "mame2010" && options[1].l3_verdict == "medium" && options[1].l3_scope == "rollup",
+          "a core with runs on another version only is a rollup medium and keeps its place");
+    check(options[2].core == "fbneo" && options[2].l3_verdict == "fails" && options[2].l3_fails == 3,
           "the failing core goes last");
     check(answer.core_choice.core == "mame2003_plus" && answer.core_choice.verified, "the choice follows the order");
-    bool noted = false;
-    for (const Message& note : answer.core_choice.notes) noted = noted || note.code == "l3_fails_on_core";
-    check(noted && answer.core_choice.note.find("fbneo") != std::string::npos, "the move is explained");
+    check(count_notes(answer, "l3_fails_on_core") == 1 && answer.core_choice.note.find("fbneo") != std::string::npos,
+          "the move is explained");
 
     // Not a certain match: the archive's own content, still named after the identified set and
     // never after the user's file name.
@@ -248,7 +219,7 @@ int main() {
               archive_key.hash == "abcdefabcdefabcd",
           "an uncertain match is keyed by what the archive holds, under the set name");
 
-    // Never a sample: nothing identified, a bios, a name relation, or a name that is not a set name.
+    // Never recorded: nothing identified, a bios, a name relation, or a name that is not a set name.
     {
         Identification none;
         none.path = "/roms/My Game.zip";
@@ -257,22 +228,22 @@ int main() {
 
         Identification bios = loose;
         bios.candidates[0].bios = true;
-        check(l3_key_for(bios).hash.empty(), "a bios is not a sample");
+        check(l3_key_for(bios).hash.empty(), "a bios is not recorded");
 
         Identification relation = loose;
         relation.candidates[0].relation_only = true;
-        check(l3_key_for(relation).hash.empty(), "a name relation is not a sample");
+        check(l3_key_for(relation).hash.empty(), "a name relation is not recorded");
 
         Identification odd = loose;
         odd.candidates[0].set = "Street Fighter";
-        check(l3_key_for(odd).hash.empty(), "a set name outside a-z0-9_ is not reported");
+        check(l3_key_for(odd).hash.empty(), "a set name outside a-z0-9_ is not recorded");
 
         Identification bare = loose;
         bare.archive_hash.clear();
         check(l3_key_for(bare).hash.empty(), "no counted file, no key");
     }
 
-    // Nothing reported for the key: the answer is left exactly as it was.
+    // Nothing recorded for the key: the answer is left exactly as it was.
     Identification untouched;
     untouched.path = "x.zip";
     untouched.archive_hash = "0000000000000000";
@@ -281,13 +252,12 @@ int main() {
     untouched.core_choice.options = {option("fbneo"), option("mame2010")};
     apply_l3(untouched, results);
     check(untouched.core_choice.options[0].core == "fbneo" && untouched.core_choice.notes.empty(),
-          "no report, no change");
+          "no run, no change");
 
     // Every offered core fails: there is nowhere better to go, so the order stays.
     L3Results all_fail;
-    all_fail.load_text(std::string(kHeader) +
-                       "t\th\t" + set_algo + "\tfbneo\tx\tfails\t5\t5\t0.0\ta\tb\tc\n"
-                       "t\th\t" + set_algo + "\tmame2010\tx\tfails\t5\t5\t0.1\ta\tb\tc\n");
+    all_fail.load_text(std::string(kHeader) + line("t", set_algo, "h", "fbneo", 0, 5) +
+                       line("t", set_algo, "h", "mame2010", 0, 5));
     Identification doomed;
     doomed.candidates.push_back(certain_set("t", "h"));
     doomed.core_choice.core = "fbneo";

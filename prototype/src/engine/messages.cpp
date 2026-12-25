@@ -43,14 +43,14 @@ const Template kTemplates[] = {
     {"inferred_may_be_unknown",
      "if it will not run, the archive is truly unknown, not just a different version"},
     {"l3_fails_on_core",
-     "real runs report that this content does not start on {0} ({1} users); it is tried after the others"},
+     "real runs show that this content does not start on {0} ({1} runs); it is tried after the others"},
     {"l3_fails_on_core_rollup",
-     "real runs report that an older version of this set does not start on {0} ({1} users); it is tried after "
+     "real runs show that an older version of this set does not start on {0} ({1} runs); it is tried after "
      "the others"},
-    {"l3_proven_on_core", "real runs report that this content starts on {0} ({1} users); it is tried first"},
+    {"l3_proven_on_core", "real runs show that this content starts on {0} ({1} runs); it is tried first"},
 
     // Why this core, from every layer together (Resolution::reason)
-    {"resolve_proven", "real runs report that this content starts on {0} ({1} users)"},
+    {"resolve_proven", "real runs show that this content starts on {0} ({1} runs)"},
     {"resolve_pinned", "the front end names {0} for this game itself"},
     {"resolve_verified", "the {0} dat accounts for the archive completely"},
     {"resolve_rule", "{0} is the first core for the {1} board"},

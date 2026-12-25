@@ -199,9 +199,9 @@ int main() {
     poniaident::EmuelecTable emuelec;
     check(emuelec.load_tsv(table, error), "an EmuELEC table with a Chinese name loads");
     const std::string results = base + "/\xE7\xB5\x90\xE6\x9E\x9C.tsv";
-    check(write_text(results, "romset\tcrc_set_hash\thash_algo\tcore\tusers\tinstalls\tok_ratio\ttrusted\n"
-                              "sfa\t" + one.candidates.front().crc_set_hash + "\t" + poniaident::kSetHashAlgo +
-                              "\tfbneo\t3\t3\t1.0\t1\n"),
+    check(write_text(results, "romset\thash_algo\thash\tcore\tok\tfails\n"
+                              "sfa\t" + std::string(poniaident::kSetHashAlgo) + "\t" +
+                              one.candidates.front().crc_set_hash + "\tfbneo\t3\t0\n"),
           "L3 results written");
     poniaident::L3Results l3;
     check(l3.load_tsv(results, error), "L3 results with a Chinese name load");

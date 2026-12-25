@@ -1,7 +1,8 @@
 # dat/
 
 Data the engine reads, kept apart from the code. Only facts that can be republished are tracked in
-git; dats, packs and real-run data stay out (see `.gitignore`).
+git (the L1 index and the results of real runs this project made); dats and packs stay out (see
+`.gitignore`).
 
 | Path | In git | What it is | How to get it |
 |---|---|---|---|
@@ -14,7 +15,7 @@ git; dats, packs and real-run data stay out (see `.gitignore`).
 | `versions/mame2010.xml` | no | MAME 2010 list (CC BY-SA 4.0) | `metadat/mame/MAME 2010 XML.xml` in the same repository |
 | `fbneo_arcade.dat` | no | FBNeo 1.0.0.03 list (9,269 sets, 6,323 clones, 179,026 roms); **non-commercial**, local development only | `fbneo -listinfo` on your own FBNeo install. **Never shipped**: the repository and every release carry no FBNeo data, and a paid product may not bundle it (see `../licenses/FBNeo-license.txt`) |
 | `poniaident-arcade.pidb` | no | L2 answer pack (released as an attachment) | `prototype/tools/build_arcade_pack.py` |
-| `l3/` | no | real-run batches and aggregates (user contributed) | `prototype/tools/l3_aggregate.py` |
+| `l3/l3_results.tsv` | yes | L3: real runs this project made, romset + content hash + core -> runs that started / did not, per batch (first batch: 331 runs of 230 MAME family romsets, Android 64-bit) | `prototype/tools/l3_add_runs.py l3/l3_results.tsv scan.json runs.csv --source <batch> --target <build>` |
 
 The EmuELEC system table used by L0 is `prototype/data/emuelec_systems.tsv` (tracked; built by
 `prototype/tools/build_emuelec_table.py` from the upstream `es_systems` definitions, v3.9 to v4.8).

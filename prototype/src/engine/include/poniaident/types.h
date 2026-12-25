@@ -153,13 +153,13 @@ struct CoreOption {
     std::string driver_status;    // the dat's own rating of the set on this core
     bool flawed_dump = false;     // the dat flags a bad or missing dump in this set
     bool guess = false;           // no dat vouches for this core; a blind fallback to try last
-    // What real runs reported for this content on this core (empty when nothing was loaded or
-    // reported): high, medium or fails, from how many distinct people and installs. l3_scope is
-    // "exact" (this content) or "rollup" (some version of this set, after a dat update changed the
-    // content key; never better than medium).
+    // What real runs recorded for this content on this core (empty when nothing was loaded or
+    // recorded): high, medium or fails, from how many runs started (l3_ok) and did not (l3_fails).
+    // l3_scope is "exact" (this content) or "rollup" (some version of this set, after a dat update
+    // changed the content key; never better than medium).
     std::string l3_verdict;
-    unsigned l3_users = 0;
-    unsigned l3_installs = 0;
+    unsigned l3_ok = 0;
+    unsigned l3_fails = 0;
     std::string l3_scope;
 };
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- L3 is real runs this project makes and publishes itself, no longer data uploaded by users. The results are a
+  tracked data file, `dat/l3/l3_results.tsv` (`romset hash_algo hash core ok fails target core_build last_run
+  source`), under the same terms as the code. Verdicts come from the counts: every run started `high`, some `medium`,
+  none `fails`; there is no threshold of people or machines. The rollup (any content version of a set on a core) is
+  built from the same file; `l3_results_rollup.tsv`, `load_l3_rollup` and `--l3-rollup` are gone.
+- Core options carry `l3_ok` and `l3_fails` instead of `l3_users` and `l3_installs`; `L3Verdict` carries `ok` and
+  `fails` instead of `users`, `installs` and `ok_ratio`. Files of the former aggregate layout are not read.
+- `tools/l3_add_runs.py` adds a batch of runs (a CSV of file, core, result plus a scan of the same archives) to the
+  results file; a batch added again under its name replaces itself. The first batch holds 331 runs of 230 MAME family
+  romsets on an Android 64-bit box.
+- Removed with the upload design: `schema/` (report and export formats), the reference sampler, the export puller,
+  the private archive and the aggregator (`tools/l3_client_reference.py`, `l3_pull.py`, `l3_archive.py`,
+  `l3_aggregate.py`, `l3_contract.py`), and every user, install and consent field.
+
 ## 1.0.0-rc6
 
 - `resolve_core` (`poniaident/resolve.h`) and `poniaident resolve`: one answer to "which core runs this ROM" from L0

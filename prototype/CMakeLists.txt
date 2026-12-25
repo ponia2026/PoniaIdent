@@ -94,10 +94,10 @@ if(PONIAIDENT_BUILD_TESTS AND PONIAIDENT_BUILD_CLI)
     poniaident_executable(${name}_test)
     add_test(NAME ${name} COMMAND ${name}_test)
   endforeach()
-  # The L3 tools are Python; their tests run wherever an interpreter is found.
+  # The data tools are Python; their tests run wherever an interpreter is found.
   find_package(Python3 COMPONENTS Interpreter QUIET)
   if(Python3_Interpreter_FOUND)
-    add_test(NAME l3_tools COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_l3_tools.py)
+    add_test(NAME l3_runs COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_l3_runs.py)
     add_test(NAME index_tools COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_index_tools.py)
     add_test(NAME cli_unicode
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_unicode_check.py

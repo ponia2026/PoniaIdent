@@ -104,7 +104,8 @@ std::vector<ResolvedCore> rank_cores(const ResolveInput& in, int cap, const L3Ke
             if (!row) continue;
             const bool rollup = verdict.scope == "rollup";
             row->l3 = verdict.verdict;
-            row->l3_users = verdict.users;
+            row->l3_ok = verdict.ok;
+            row->l3_fails = verdict.fails;
             row->l3_scope = verdict.scope;
             if (verdict.verdict == "high") row->score += 1000;
             else if (verdict.verdict == "medium") row->score += rollup ? 150 : 300;
@@ -204,7 +205,7 @@ Resolution resolve_core(const ResolveInput& in) {
 
     // The reason is the layer that put this core first, not every layer that agrees with it.
     if (first.l3 == "high" && out.decided_by == Layer::L3) {
-        out.reason_msg = make_message("resolve_proven", {first.core, std::to_string(first.l3_users)});
+        out.reason_msg = make_message("resolve_proven", {first.core, std::to_string(first.l3_ok)});
     } else if (first.l2 == "verified" && out.decided_by == Layer::L2) {
         out.reason_msg = make_message("resolve_verified", {first.core});
     } else if (first.pinned) {
@@ -232,7 +233,7 @@ Resolution resolve_core(const ResolveInput& in) {
     for (const ResolvedCore& row : out.options) {
         if (row.l3 != "fails") continue;
         out.notes.push_back(make_message(row.l3_scope == "rollup" ? "l3_fails_on_core_rollup" : "l3_fails_on_core",
-                                         {row.core, std::to_string(row.l3_users)}));
+                                         {row.core, std::to_string(row.l3_fails)}));
     }
     out.note = render_english(out.notes);
     return out;

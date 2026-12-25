@@ -52,10 +52,8 @@ void print_usage() {
         "options:\n"
         "  --pack <file> answer pack to match against; without --pack and --dat the\n"
         "                poniaident.pidb in $PONIA_DAT_DIR or next to the program is used\n"
-        "  --l3 <file>   published L3 results (l3_results.tsv); default l3_results.tsv in\n"
-        "                $PONIA_DAT_DIR or next to the program, when present\n"
-        "  --l3-rollup <file>  L3 rollup (l3_results_rollup.tsv), used where the exact results\n"
-        "                have no line; same default rule\n"
+        "  --l3 <file>   L3 results of real runs (dat/l3/l3_results.tsv); default l3_results.tsv\n"
+        "                in $PONIA_DAT_DIR or next to the program, when present\n"
         "  --no-l3       load no L3 file at all, not even a default one\n"
         "  --dat <file>  MAME or FBNeo style xml dat to match against (may be repeated:\n"
         "                earlier sources win ties). `pack` turns dats into a pack.\n"
@@ -205,10 +203,10 @@ std::string json_core_choice(const poniaident::CoreChoice& choice) {
         out += option.first_download ? "true" : "false";
         out += ",\"l3_verdict\":\"";
         out += json_escape(option.l3_verdict);
-        out += "\",\"l3_users\":";
-        out += std::to_string(option.l3_users);
-        out += ",\"l3_installs\":";
-        out += std::to_string(option.l3_installs);
+        out += "\",\"l3_ok\":";
+        out += std::to_string(option.l3_ok);
+        out += ",\"l3_fails\":";
+        out += std::to_string(option.l3_fails);
         out += ",\"l3_scope\":\"";
         out += json_escape(option.l3_scope);
         out += "\"}";
@@ -221,7 +219,7 @@ std::string json_core_choice(const poniaident::CoreChoice& choice) {
 void print_archive_json(const poniaident::Identification& result, const char* type) {
     std::printf("{");
     if (type && *type) std::printf("\"type\":\"%s\",", type);
-    // l3_key: the content key an L3 sampler reports this archive under (see l3.h).
+    // l3_key: the content key a real run of this archive is recorded under (see l3.h).
     const poniaident::L3Key key = poniaident::l3_key_for(result);
     std::printf("\"path\":\"%s\",\"dat_core\":\"%s\",\"entries\":%zu,\"archive_hash\":\"%s\","
                 "\"l3_key\":{\"romset\":\"%s\",\"hash_algo\":\"%s\",\"hash\":\"%s\"},\"core_choice\":%s,"
@@ -704,7 +702,6 @@ struct ResolveSetup {
     std::vector<std::string> pack_paths;
     std::vector<std::string> dat_paths;
     std::vector<std::string> l3_paths;
-    std::vector<std::string> l3_rollup_paths;
     bool no_l3 = false;
     int max_layer = 3;
     bool allow_full_mame = true;
@@ -808,29 +805,18 @@ int run_resolve(const std::string& target_path, const char* argv0, const Resolve
         }
     }
 
-    // L3: the published results, loaded here and not into the identifier, so that resolve_core is
-    // the only place that reads them.
+    // L3: the results of real runs, loaded here and not into the identifier, so that resolve_core
+    // is the only place that reads them.
     poniaident::L3Results l3;
     if (setup.max_layer >= 3 && !setup.no_l3) {
         std::vector<std::string> l3_paths = setup.l3_paths;
-        std::vector<std::string> rollup_paths = setup.l3_rollup_paths;
         if (l3_paths.empty()) {
             const std::string found = find_default_file(argv0, "l3_results.tsv");
             if (!found.empty()) l3_paths.push_back(found);
         }
-        if (rollup_paths.empty()) {
-            const std::string found = find_default_file(argv0, "l3_results_rollup.tsv");
-            if (!found.empty()) rollup_paths.push_back(found);
-        }
         for (const std::string& path : l3_paths) {
             if (!l3.load_tsv(path, err)) {
                 std::fprintf(stderr, "cannot load L3 results %s: %s\n", path.c_str(), err.c_str());
-                return 1;
-            }
-        }
-        for (const std::string& path : rollup_paths) {
-            if (!l3.load_rollup_tsv(path, err)) {
-                std::fprintf(stderr, "cannot load L3 rollup %s: %s\n", path.c_str(), err.c_str());
                 return 1;
             }
         }
@@ -897,11 +883,11 @@ int run_resolve(const std::string& target_path, const char* argv0, const Resolve
             for (std::size_t k = 0; k < r.options.size(); ++k) {
                 const poniaident::ResolvedCore& o = r.options[k];
                 std::printf("%s{\"core\":\"%s\",\"score\":%d,\"declared\":%s,\"pinned\":%s,\"l1_rank\":%d,"
-                            "\"l1_rule\":%s,\"l2\":\"%s\",\"l3\":\"%s\",\"l3_users\":%u,\"l3_scope\":\"%s\","
-                            "\"available\":%s,\"first_download\":%s}",
+                            "\"l1_rule\":%s,\"l2\":\"%s\",\"l3\":\"%s\",\"l3_ok\":%u,\"l3_fails\":%u,"
+                            "\"l3_scope\":\"%s\",\"available\":%s,\"first_download\":%s}",
                             k ? "," : "", json_escape(o.core).c_str(), o.score, o.declared ? "true" : "false",
                             o.pinned ? "true" : "false", o.l1_rank, o.l1_rule ? "true" : "false", o.l2.c_str(),
-                            o.l3.c_str(), o.l3_users, o.l3_scope.c_str(), o.available ? "true" : "false",
+                            o.l3.c_str(), o.l3_ok, o.l3_fails, o.l3_scope.c_str(), o.available ? "true" : "false",
                             o.first_download ? "true" : "false");
             }
             std::printf("]}");
@@ -977,7 +963,6 @@ int main(int argc, char** argv) {
     std::vector<std::string> dat_paths;
     std::vector<std::string> pack_paths;
     std::vector<std::string> l3_paths;
-    std::vector<std::string> l3_rollup_paths;
     bool no_l3 = false;
     bool json = false;
     bool ndjson = false;
@@ -1029,12 +1014,6 @@ int main(int argc, char** argv) {
                 return 2;
             }
             l3_paths.push_back(argv[++i]);
-        } else if (arg == "--l3-rollup") {
-            if (i + 1 >= argc) {
-                std::fprintf(stderr, "--l3-rollup needs a file\n");
-                return 2;
-            }
-            l3_rollup_paths.push_back(argv[++i]);
         } else if (arg == "--no-l3") {
             no_l3 = true;
         } else if (arg == "--index") {
@@ -1115,8 +1094,8 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "resolve needs a folder or an archive\n");
             return 2;
         }
-        if (no_l3 && (!l3_paths.empty() || !l3_rollup_paths.empty())) {
-            std::fprintf(stderr, "--no-l3 cannot be combined with --l3 or --l3-rollup\n");
+        if (no_l3 && !l3_paths.empty()) {
+            std::fprintf(stderr, "--no-l3 cannot be combined with --l3\n");
             return 2;
         }
         ResolveSetup setup;
@@ -1125,7 +1104,6 @@ int main(int argc, char** argv) {
         setup.pack_paths = pack_paths;
         setup.dat_paths = dat_paths;
         setup.l3_paths = l3_paths;
-        setup.l3_rollup_paths = l3_rollup_paths;
         setup.no_l3 = no_l3;
         setup.max_layer = max_layer;
         setup.allow_full_mame = !no_full_mame;
@@ -1215,32 +1193,19 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
-    // Published L3 results are an extra: the default files are used when present, never required,
-    // and --no-l3 turns them off entirely. Every file that was loaded is named in the JSON output.
-    if (no_l3 && (!l3_paths.empty() || !l3_rollup_paths.empty())) {
-        std::fprintf(stderr, "--no-l3 cannot be combined with --l3 or --l3-rollup\n");
+    // L3 results are an extra: the default file is used when present, never required, and --no-l3
+    // turns it off entirely. Every file that was loaded is named in the JSON output.
+    if (no_l3 && !l3_paths.empty()) {
+        std::fprintf(stderr, "--no-l3 cannot be combined with --l3\n");
         return 2;
     }
-    if (!no_l3) {
-        if (l3_paths.empty()) {
-            const std::string found = find_default_file(argv[0], "l3_results.tsv");
-            if (!found.empty()) l3_paths.push_back(found);
-        }
-        if (l3_rollup_paths.empty()) {
-            const std::string found = find_default_file(argv[0], "l3_results_rollup.tsv");
-            if (!found.empty()) l3_rollup_paths.push_back(found);
-        }
+    if (!no_l3 && l3_paths.empty()) {
+        const std::string found = find_default_file(argv[0], "l3_results.tsv");
+        if (!found.empty()) l3_paths.push_back(found);
     }
     for (const std::string& l3_path : l3_paths) {
         if (!identifier.load_l3(l3_path, err)) {
             std::fprintf(stderr, "cannot load L3 results %s: %s\n", l3_path.c_str(), err.c_str());
-            return 1;
-        }
-        g_l3_sources.push_back(l3_path);
-    }
-    for (const std::string& l3_path : l3_rollup_paths) {
-        if (!identifier.load_l3_rollup(l3_path, err)) {
-            std::fprintf(stderr, "cannot load L3 rollup %s: %s\n", l3_path.c_str(), err.c_str());
             return 1;
         }
         g_l3_sources.push_back(l3_path);

@@ -47,15 +47,11 @@ public:
     // resource. The buffer is only read during the call; nothing keeps a pointer into it.
     bool load_pack_memory(const void* buffer, std::size_t length, std::string& err);
 
-    // Loads published L3 results (l3_results.tsv, decompressed; see l3.h). Every answer then
-    // carries what real runs reported for its content on each offered core, and a core the
-    // content is reported to fail on is tried after the others. May be called more than once:
-    // the files add up. Returns false and fills err when the file holds no result.
+    // Loads L3 results (dat/l3/l3_results.tsv; see l3.h). Every answer then carries what real
+    // runs recorded for its content on each offered core: a core every run started on is tried
+    // first, a core none started on after the others. May be called more than once: the files
+    // add up. Returns false and fills err when the file holds no result.
     bool load_l3(const std::string& path, std::string& err);
-
-    // Loads the rollup file (l3_results_rollup.tsv): every content version of a set on a core,
-    // used only where the exact results have no line, never better than medium.
-    bool load_l3_rollup(const std::string& path, std::string& err);
 
     // Number of sets described by all loaded dats together.
     std::size_t set_count() const;

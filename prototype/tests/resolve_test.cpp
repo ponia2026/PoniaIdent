@@ -49,8 +49,7 @@ Identification identified(const char* set, const char* hash, std::vector<CoreOpt
     return id;
 }
 
-const char* kHeader =
-    "romset\tcrc_set_hash\thash_algo\tcore\tcore_hash\tverdict\tusers\tinstalls\tok_ratio\tfirst_seen\tlast_seen\tschema\n";
+const char* kHeader = "romset\thash_algo\thash\tcore\tok\tfails\n";
 
 bool has_note(const Resolution& r, const char* code) {
     for (const Message& note : r.notes) {
@@ -208,7 +207,7 @@ int main() {
     // L3: real runs outweigh a dat match.
     {
         L3Results results;
-        results.load_text(std::string(kHeader) + "x\th\t" + set_algo + "\tmame2010\tx\thigh\t5\t5\t1.0\ta\tb\tc\n");
+        results.load_text(std::string(kHeader) + "x\t" + set_algo + "\th\tmame2010\t5\t0\n");
         const Declaration d = declared("mamearcade", "pegasus-collection");
         const Identification id = identified("x", "h", {option("mamearcade", true, 1.0), option("mame2010", false, 0.8)});
         ResolveInput in;
@@ -238,13 +237,12 @@ int main() {
         check(resolve_core(in).confidence == "medium", "pinned alone is medium confidence");
 
         L3Results rollup;
-        rollup.load_rollup_text("romset\tcore\tverdict\tusers\tinstalls\tok_ratio\tcontents\tbuilds\ttrusted\n"
-                                "batmanfr\tfbneo\tfails\t5\t6\t0.1\t2\t1\t1\n");
+        rollup.load_text(std::string(kHeader) + "batmanfr\t" + set_algo + "\tolder\tfbneo\t0\t5\n");
         in.l3 = &rollup;
         check(resolve_core(in).core == "fbneo", "an older version failing does not unpin a game-level choice");
 
         L3Results exact;
-        exact.load_text(std::string(kHeader) + "batmanfr\th9\t" + set_algo + "\tfbneo\tx\tfails\t5\t5\t0.0\ta\tb\tc\n");
+        exact.load_text(std::string(kHeader) + "batmanfr\t" + set_algo + "\th9\tfbneo\t0\t5\n");
         const Identification id = identified("batmanfr", "h9", {option("fbneo", true, 1.0)});
         in.l3 = &exact;
         in.identification = &id;
@@ -256,8 +254,7 @@ int main() {
     // L3 without L2: the rollup answers by romset name.
     {
         L3Results rollup;
-        rollup.load_rollup_text("romset\tcore\tverdict\tusers\tinstalls\tok_ratio\tcontents\tbuilds\ttrusted\n"
-                                "pacman\tmamearcade\tfails\t5\t6\t0.1\t2\t1\t1\n");
+        rollup.load_text(std::string(kHeader) + "pacman\t" + set_algo + "\tolder\tmamearcade\t0\t5\n");
         ResolveInput in;
         in.path = "C:\\roms\\PACMAN.zip";
         in.platform = &pacman;
