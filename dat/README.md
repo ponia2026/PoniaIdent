@@ -11,7 +11,7 @@ git; dats, packs and real-run data stay out (see `.gitignore`).
 | `mame.xml` | no | MAME 0.289 `-listxml` output (GPL-2.0-or-later) | run `mame -listxml > mame.xml` with MAME 0.289 |
 | `versions/mame2003-plus.xml` | no | MAME 2003-Plus list (CC BY-SA 4.0) | `metadat/mame/MAME 2003-Plus XML.xml` in https://github.com/libretro/libretro-database |
 | `versions/mame2010.xml` | no | MAME 2010 list (CC BY-SA 4.0) | `metadat/mame/MAME 2010 XML.xml` in the same repository |
-| `fbneo_arcade.dat` | no | FBNeo list; **non-commercial**, local development only | `fbneo -listinfo` |
+| `fbneo_arcade.dat` | no | FBNeo 1.0.0.03 list (9,269 sets, 6,323 clones, 179,026 roms); **non-commercial**, local development only | `fbneo -listinfo` on your own FBNeo install. **Never shipped**: the repository and every release carry no FBNeo data, and a paid product may not bundle it (see `../licenses/FBNeo-license.txt`) |
 | `poniaident-arcade.pidb` | no | L2 answer pack (released as an attachment) | `prototype/tools/build_arcade_pack.py` |
 | `l3/` | no | real-run batches and aggregates (user contributed) | `prototype/tools/l3_aggregate.py` |
 

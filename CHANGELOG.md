@@ -15,6 +15,19 @@
   3 users and 3 installs.
 - Data files are found through `PONIA_DAT_DIR` first. `dat/README.md` lists every data file and how to get it;
   `licenses/` holds MAME's license statement, the GPL-2.0 text and FBNeo's license, verbatim.
+- Published L3 key is `(romset, crc_set_hash, hash_algo, core)`: the core binary left the key (each rebuild alone never
+  reached the threshold) and became the `builds` and `trusted` columns; untrusted rows are never `high`. Merged lines
+  take the largest `installs`, like `users`.
+- `l3_results_rollup.tsv` (`--l3-rollup`, `load_l3_rollup`): every content version of a set on a core, used only where
+  the exact results have no line, never better than `medium`; options carry `l3_scope` and a rollup `fails` reorders
+  with the note `l3_fails_on_core_rollup`. `--no-l3` loads no L3 file; the JSON lists what was loaded in `l3_sources`.
+- Aggregator quarantine needs a burst (same second, or one result throughout within 10 minutes), so many ok runs over
+  days count normally. The shared rules moved to `tools/l3_contract.py`.
+- Reference sampler: a split export can no longer overwrite itself or lose reports (`--out` must end with `.json.gz`,
+  existing files need `--force`, a report counts as exported only once its file is on disk); one run belongs to one
+  archive (`--archive`); device specs (`--device-*`) leave only with device consent; `--reset-install` and
+  `--reset-identity` are separate, and a replaced identity is kept for withdrawal. `tests/test_l3_tools.py` covers both
+  tools.
 
 ## 1.0.0-rc3
 

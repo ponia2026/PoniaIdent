@@ -51,46 +51,65 @@ struct L3Verdict {
     unsigned users = 0;       // distinct people behind the answer (the main threshold)
     unsigned installs = 0;    // distinct installs (machines) behind the answer
     double ok_ratio = 0.0;    // per person: each user's own share of "ok" runs, averaged over users
+    // "exact": this content on this core. "rollup": any content version of this set on this core,
+    // the fallback once a dat update changed the content key; never better than medium.
+    std::string scope;
 };
 
-// The published file l3_results.tsv (decompressed): a header line naming the columns, then one
-// line per (romset, crc_set_hash, hash_algo, core, core_hash) with at least
-//   romset crc_set_hash hash_algo core core_hash verdict users installs ok_ratio
-// (first_seen, last_seen and schema may follow). Columns are found by their header name, so
-// their order and extra columns do not matter.
+// The published results, read by column name (their order and extra columns do not matter;
+// '#' lines are skipped). The engine recomputes every verdict from ok_ratio, so the file's own
+// verdict column is never trusted.
 //
-// A lookup gives no core binary, so the lines of every binary of that core are combined:
-// installs add up, users take the largest line (one person can run several binaries, so users
-// cannot be added), and ok_ratio is weighted by each line's users, the unit it was computed in.
-// A line with an empty core_hash comes from a source that could not read its core: when no other
-// line backs the answer, the combined verdict is held at medium at best. The hash algorithm is
-// part of the key, so results of two recipes never meet.
+// l3_results.tsv, the exact results, one line per (romset, crc_set_hash, hash_algo, core), with
+// at least: romset crc_set_hash hash_algo core users installs ok_ratio trusted. `trusted` is 1
+// when some sampler behind the line could read its core binary; an untrusted line is never high.
+// A file of the older layout, with a core_hash column instead of trusted, is read too: an empty
+// core_hash counts as untrusted.
+//
+// Several lines for one key (the older layout keeps one per core binary) are combined: users and
+// installs take the largest line (the same person or machine can be behind several binaries, so
+// adding would count them twice), and ok_ratio is weighted by each line's users, the unit it was
+// computed in. The hash algorithm is part of the key, so results of two recipes never meet.
+//
+// l3_results_rollup.tsv, one line per (romset, core) over every content version, with at least:
+// romset core users installs ok_ratio trusted contents. It is a separate file because what a line
+// may claim depends on which file it came from: a rollup answer is never better than medium.
 class L3Results {
 public:
     bool load_tsv(const std::string& path, std::string& error);
-    std::size_t load_text(const std::string& text);  // rows read; replaces nothing, adds
+    std::size_t load_text(const std::string& text);  // rows read; adds to what is loaded
+    bool load_rollup_tsv(const std::string& path, std::string& error);
+    std::size_t load_rollup_text(const std::string& text);
     std::size_t size() const { return rows_; }
-    bool empty() const { return rows_ == 0; }
+    std::size_t rollup_size() const { return rollup_rows_; }
+    bool empty() const { return rows_ == 0 && rollup_rows_ == 0; }
 
     // False when nothing was reported for this content on this core.
     bool find(const std::string& romset, const std::string& hash_algo, const std::string& hash,
               const std::string& core, L3Verdict& out) const;
+    // False when nothing was reported for any version of this set on this core.
+    bool find_rollup(const std::string& romset, const std::string& core, L3Verdict& out) const;
 
 private:
     struct Sum {
         double ok_weight = 0.0;   // sum of ok_ratio * users
         unsigned weight = 0;      // sum of users over the lines
         unsigned users = 0;       // largest line
-        unsigned installs = 0;    // sum
-        bool trusted = false;     // some line names its core binary
+        unsigned installs = 0;    // largest line
+        bool trusted = false;     // some line comes from a readable core binary
     };
-    std::unordered_map<std::string, Sum> sums_;  // key: romset \t hash \t core
+    static void add_line(Sum& sum, unsigned users, unsigned installs, double ok_ratio, bool trusted);
+    static void fill(const Sum& sum, const char* scope, L3Verdict& out);
+
+    std::unordered_map<std::string, Sum> sums_;    // key: romset \t hash_algo \t hash \t core
+    std::unordered_map<std::string, Sum> rollup_;  // key: romset \t core
     std::size_t rows_ = 0;
+    std::size_t rollup_rows_ = 0;
 };
 
 // The verdict a combined row gets, by the same thresholds the aggregator publishes with:
-// ok_ratio >= 0.90 is "high", >= 0.50 "medium", below that "fails". Rows under the install
-// threshold are never published, so no threshold on installs is applied here.
+// ok_ratio >= 0.90 is "high", >= 0.50 "medium", below that "fails". Rows under the people and
+// install thresholds are never published, so no threshold on them is applied here.
 std::string l3_verdict_for(double ok_ratio);
 
 // The content key an L3 report for this archive belongs under, always named after the set the
@@ -105,10 +124,12 @@ struct L3Key {
 };
 L3Key l3_key_for(const Identification& result);
 
-// Fills every core option's l3_verdict / l3_users / l3_installs from `results`, and moves options whose
-// content is reported to fail on that core ("fails") behind the others, with the note
-// l3_fails_on_core. A dat match says the files are right; a failing run says this core still
-// does not start them, which is the better reason to try another core first.
+// Fills every core option's l3_verdict / l3_users / l3_installs / l3_scope from `results` (the
+// exact line first, the rollup line when there is none), and moves options reported to fail on
+// that core ("fails") behind the others, with the note l3_fails_on_core (exact) or
+// l3_fails_on_core_rollup (an older content version). A dat match says the files are right; a
+// failing run says this core still does not start them, which is the better reason to try
+// another core first. Calling it twice on the same answer changes nothing the second time.
 void apply_l3(Identification& result, const L3Results& results);
 
 }  // namespace poniaident

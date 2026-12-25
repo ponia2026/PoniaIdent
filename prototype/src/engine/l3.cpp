@@ -138,76 +138,161 @@ std::string l3_verdict_for(double ok_ratio) {
     return "fails";
 }
 
-std::size_t L3Results::load_text(const std::string& text) {
-    // Column positions, found by header name. Without a header line the published order is assumed.
-    enum Column { kRomset, kHash, kAlgo, kCore, kCoreHash, kUsers, kInstalls, kOkRatio, kColumns };
-    const char* const names[kColumns] = {"romset", "crc_set_hash", "hash_algo", "core",
-                                         "core_hash", "users", "installs", "ok_ratio"};
-    std::size_t at[kColumns] = {0, 1, 2, 3, 4, 6, 7, 8};
+namespace {
 
-    std::size_t read = 0;
+// One parsed line of a published table, by column name.
+using Fields = std::vector<std::string>;
+
+// Reads a published table: '#' lines are skipped, and the first other line must be a header that
+// holds every name in `required` (and none of `forbidden`, so the two published files can never
+// be loaded the wrong way round). Whether a line is trusted comes from its `trusted` column, or,
+// in the older layout, from a non-empty `core_hash`. Calls `row` for every data line with the
+// required values in `required` order.
+// Returns the number of lines `row` accepted; 0 when the header is missing or incomplete.
+template <typename Row>
+std::size_t read_table(const std::string& text, const std::vector<std::string>& required,
+                       const std::vector<std::string>& forbidden, Row row) {
     std::istringstream stream(text);
     std::string line;
-    bool first = true;
+    std::vector<std::size_t> at;
+    std::size_t trusted_at = std::string::npos;  // "trusted" column
+    std::size_t core_hash_at = std::string::npos;  // older layout: an empty core_hash is untrusted
+    bool header_seen = false;
+    std::size_t read = 0;
     while (std::getline(stream, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.empty() || line[0] == '#') continue;
-        const std::vector<std::string> f = split_tabs(line);
-        if (first) {
-            first = false;
-            // A header names the columns in any order; no data line holds these words as values.
-            const bool is_header = std::find(f.begin(), f.end(), "romset") != f.end() &&
-                                   std::find(f.begin(), f.end(), "crc_set_hash") != f.end();
-            if (is_header) {
-                bool complete = true;
-                for (int c = 0; c < kColumns; ++c) {
-                    const auto it = std::find(f.begin(), f.end(), names[c]);
-                    if (it == f.end()) complete = false;
-                    else at[c] = static_cast<std::size_t>(it - f.begin());
-                }
-                if (!complete) return 0;  // a header without a needed column: nothing can be trusted
-                continue;
+        const Fields f = split_tabs(line);
+        if (!header_seen) {
+            header_seen = true;
+            for (const std::string& name : forbidden) {
+                if (std::find(f.begin(), f.end(), name) != f.end()) return 0;
             }
+            for (const std::string& name : required) {
+                const auto it = std::find(f.begin(), f.end(), name);
+                if (it == f.end()) return 0;  // without a needed column nothing can be trusted
+                at.push_back(static_cast<std::size_t>(it - f.begin()));
+            }
+            const auto trusted = std::find(f.begin(), f.end(), "trusted");
+            if (trusted != f.end()) trusted_at = static_cast<std::size_t>(trusted - f.begin());
+            const auto core_hash = std::find(f.begin(), f.end(), "core_hash");
+            if (core_hash != f.end()) core_hash_at = static_cast<std::size_t>(core_hash - f.begin());
+            if (trusted_at == std::string::npos && core_hash_at == std::string::npos) return 0;
+            continue;
         }
         std::size_t needed = 0;
         for (const std::size_t position : at) needed = std::max(needed, position + 1);
-        if (f.size() < needed || f[at[kRomset]].empty() || f[at[kHash]].empty() || f[at[kAlgo]].empty() ||
-            f[at[kCore]].empty()) {
-            continue;
-        }
-        char* end = nullptr;
-        const std::string& users_text = f[at[kUsers]];
-        const unsigned long users = std::strtoul(users_text.c_str(), &end, 10);
-        if (end == users_text.c_str() || users == 0) continue;
-        const std::string& installs_text = f[at[kInstalls]];
-        const unsigned long installs = std::strtoul(installs_text.c_str(), &end, 10);
-        if (end == installs_text.c_str() || installs == 0) continue;
-        const std::string& ratio_text = f[at[kOkRatio]];
-        const double ok_ratio = std::strtod(ratio_text.c_str(), &end);
-        if (end == ratio_text.c_str() || ok_ratio < 0.0 || ok_ratio > 1.0) continue;
-
-        Sum& sum = sums_[key_of(f[at[kRomset]], f[at[kAlgo]], f[at[kHash]], f[at[kCore]])];
-        sum.ok_weight += ok_ratio * static_cast<double>(users);
-        sum.weight += static_cast<unsigned>(users);
-        sum.users = std::max(sum.users, static_cast<unsigned>(users));
-        sum.installs += static_cast<unsigned>(installs);
-        if (!f[at[kCoreHash]].empty()) sum.trusted = true;
-        ++rows_;
-        ++read;
+        const std::size_t trust_column = trusted_at != std::string::npos ? trusted_at : core_hash_at;
+        needed = std::max(needed, trust_column + 1);
+        if (f.size() < needed) continue;
+        Fields values;
+        values.reserve(at.size());
+        for (const std::size_t position : at) values.push_back(f[position]);
+        const bool trusted = trusted_at != std::string::npos ? f[trusted_at] == "1" : !f[core_hash_at].empty();
+        if (row(values, trusted)) ++read;
     }
     return read;
 }
 
-bool L3Results::load_tsv(const std::string& path, std::string& error) {
+// users, installs and ok_ratio as text; false when any of them is not a usable number.
+bool parse_counts(const std::string& users_text, const std::string& installs_text, const std::string& ratio_text,
+                  unsigned& users, unsigned& installs, double& ok_ratio) {
+    char* end = nullptr;
+    const unsigned long u = std::strtoul(users_text.c_str(), &end, 10);
+    if (end == users_text.c_str() || u == 0) return false;
+    const unsigned long i = std::strtoul(installs_text.c_str(), &end, 10);
+    if (end == installs_text.c_str() || i == 0) return false;
+    const double r = std::strtod(ratio_text.c_str(), &end);
+    if (end == ratio_text.c_str() || r < 0.0 || r > 1.0) return false;
+    users = static_cast<unsigned>(u);
+    installs = static_cast<unsigned>(i);
+    ok_ratio = r;
+    return true;
+}
+
+std::string read_whole(const std::string& path, bool& ok) {
     std::ifstream file(path, std::ios::binary);
-    if (!file) {
+    ok = static_cast<bool>(file);
+    std::ostringstream buffer;
+    if (ok) buffer << file.rdbuf();
+    return buffer.str();
+}
+
+}  // namespace
+
+void L3Results::add_line(Sum& sum, unsigned users, unsigned installs, double ok_ratio, bool trusted) {
+    sum.ok_weight += ok_ratio * static_cast<double>(users);
+    sum.weight += users;
+    sum.users = std::max(sum.users, users);
+    sum.installs = std::max(sum.installs, installs);
+    if (trusted) sum.trusted = true;
+}
+
+void L3Results::fill(const Sum& sum, const char* scope, L3Verdict& out) {
+    out.users = sum.users;
+    out.installs = sum.installs;
+    out.ok_ratio = sum.ok_weight / static_cast<double>(sum.weight);
+    out.verdict = l3_verdict_for(out.ok_ratio);
+    out.scope = scope;
+    // Only sources that could not read their core binary back this answer: never "high".
+    if (!sum.trusted && out.verdict == "high") out.verdict = "medium";
+}
+
+std::size_t L3Results::load_text(const std::string& text) {
+    // romset crc_set_hash hash_algo core users installs ok_ratio
+    const std::size_t read = read_table(
+        text, {"romset", "crc_set_hash", "hash_algo", "core", "users", "installs", "ok_ratio"}, {"contents"},
+        [this](const Fields& f, bool trusted) {
+            if (f[0].empty() || f[1].empty() || f[2].empty() || f[3].empty()) return false;
+            unsigned users = 0, installs = 0;
+            double ok_ratio = 0.0;
+            if (!parse_counts(f[4], f[5], f[6], users, installs, ok_ratio)) return false;
+            add_line(sums_[key_of(f[0], f[2], f[1], f[3])], users, installs, ok_ratio, trusted);
+            return true;
+        });
+    rows_ += read;
+    return read;
+}
+
+std::size_t L3Results::load_rollup_text(const std::string& text) {
+    // romset core users installs ok_ratio contents; a file with crc_set_hash is the exact one.
+    const std::size_t read = read_table(
+        text, {"romset", "core", "users", "installs", "ok_ratio", "contents"}, {"crc_set_hash"},
+        [this](const Fields& f, bool trusted) {
+            if (f[0].empty() || f[1].empty()) return false;
+            unsigned users = 0, installs = 0;
+            double ok_ratio = 0.0;
+            if (!parse_counts(f[2], f[3], f[4], users, installs, ok_ratio)) return false;
+            add_line(rollup_[f[0] + '\t' + f[1]], users, installs, ok_ratio, trusted);
+            return true;
+        });
+    rollup_rows_ += read;
+    return read;
+}
+
+bool L3Results::load_tsv(const std::string& path, std::string& error) {
+    bool ok = false;
+    const std::string text = read_whole(path, ok);
+    if (!ok) {
         error = "cannot open " + path;
         return false;
     }
-    std::ostringstream buffer;
-    buffer << file.rdbuf();
-    if (load_text(buffer.str()) == 0) {
-        error = "no results in " + path;
+    if (load_text(text) == 0) {
+        error = "no results in " + path + " (or not an exact results file)";
+        return false;
+    }
+    return true;
+}
+
+bool L3Results::load_rollup_tsv(const std::string& path, std::string& error) {
+    bool ok = false;
+    const std::string text = read_whole(path, ok);
+    if (!ok) {
+        error = "cannot open " + path;
+        return false;
+    }
+    if (load_rollup_text(text) == 0) {
+        error = "no results in " + path + " (or not a rollup file)";
         return false;
     }
     return true;
@@ -217,13 +302,16 @@ bool L3Results::find(const std::string& romset, const std::string& hash_algo, co
                      const std::string& core, L3Verdict& out) const {
     const auto it = sums_.find(key_of(romset, hash_algo, hash, core));
     if (it == sums_.end() || it->second.weight == 0) return false;
-    const Sum& sum = it->second;
-    out.users = sum.users;
-    out.installs = sum.installs;
-    out.ok_ratio = sum.ok_weight / static_cast<double>(sum.weight);
-    out.verdict = l3_verdict_for(out.ok_ratio);
-    // Only sources that could not read their core binary back this answer: never "high".
-    if (!sum.trusted && out.verdict == "high") out.verdict = "medium";
+    fill(it->second, "exact", out);
+    return true;
+}
+
+bool L3Results::find_rollup(const std::string& romset, const std::string& core, L3Verdict& out) const {
+    const auto it = rollup_.find(romset + '\t' + core);
+    if (it == rollup_.end() || it->second.weight == 0) return false;
+    fill(it->second, "rollup", out);
+    // Any version of the set, not this content: it can show there is something to look at, never vouch.
+    if (out.verdict == "high") out.verdict = "medium";
     return true;
 }
 
@@ -272,13 +360,16 @@ void apply_l3(Identification& result, const L3Results& results) {
     bool any_other = false;
     for (CoreOption& option : choice.options) {
         L3Verdict verdict;
-        if (!results.find(key.romset, key.hash_algo, key.hash, option.core, verdict)) {
+        // The exact content first; any version of the set only when this content has no line.
+        if (!results.find(key.romset, key.hash_algo, key.hash, option.core, verdict) &&
+            !results.find_rollup(key.romset, option.core, verdict)) {
             any_other = true;
             continue;
         }
         option.l3_verdict = verdict.verdict;
         option.l3_users = verdict.users;
         option.l3_installs = verdict.installs;
+        option.l3_scope = verdict.scope;
         if (verdict.verdict == "fails") any_fail = true;
         else any_other = true;
     }
@@ -289,7 +380,12 @@ void apply_l3(Identification& result, const L3Results& results) {
                           [](const CoreOption& option) { return option.l3_verdict != "fails"; });
     for (const CoreOption& option : choice.options) {
         if (option.l3_verdict != "fails") continue;
-        choice.notes.push_back(make_message("l3_fails_on_core", {option.core, std::to_string(option.l3_users)}));
+        const Message note = make_message(option.l3_scope == "rollup" ? "l3_fails_on_core_rollup" : "l3_fails_on_core",
+                                          {option.core, std::to_string(option.l3_users)});
+        const bool already = std::any_of(choice.notes.begin(), choice.notes.end(), [&note](const Message& m) {
+            return m.code == note.code && m.args == note.args;
+        });
+        if (!already) choice.notes.push_back(note);
     }
     choice.note = render_english(choice.notes);
     if (choice.options.front().core != first && !choice.core.empty()) {

@@ -44,6 +44,9 @@ const Template kTemplates[] = {
      "if it will not run, the archive is truly unknown, not just a different version"},
     {"l3_fails_on_core",
      "real runs report that this content does not start on {0} ({1} users); it is tried after the others"},
+    {"l3_fails_on_core_rollup",
+     "real runs report that an older version of this set does not start on {0} ({1} users); it is tried after "
+     "the others"},
 
     // Why this candidate (Candidate::reason)
     {"matched_dat_no_driver", "matched the {0} dat; no loaded dat knows this driver"},

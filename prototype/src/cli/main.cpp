@@ -41,6 +41,9 @@ void print_usage() {
         "                poniaident.pidb in $PONIA_DAT_DIR or next to the program is used\n"
         "  --l3 <file>   published L3 results (l3_results.tsv); default l3_results.tsv in\n"
         "                $PONIA_DAT_DIR or next to the program, when present\n"
+        "  --l3-rollup <file>  L3 rollup (l3_results_rollup.tsv), used where the exact results\n"
+        "                have no line; same default rule\n"
+        "  --no-l3       load no L3 file at all, not even a default one\n"
         "  --dat <file>  MAME or FBNeo style xml dat to match against (may be repeated:\n"
         "                earlier sources win ties). `pack` turns dats into a pack.\n"
         "  --json        machine readable output for other programs\n"
@@ -186,7 +189,9 @@ std::string json_core_choice(const poniaident::CoreChoice& choice) {
         out += std::to_string(option.l3_users);
         out += ",\"l3_installs\":";
         out += std::to_string(option.l3_installs);
-        out += '}';
+        out += ",\"l3_scope\":\"";
+        out += json_escape(option.l3_scope);
+        out += "\"}";
     }
     out += "]}";
     return out;
@@ -211,10 +216,13 @@ void print_archive_json(const poniaident::Identification& result, const char* ty
     std::printf("]}");
 }
 
+// The L3 files this run loaded, so a reordered core list can always be traced to its source.
+std::vector<std::string> g_l3_sources;
+
 void print_json(const std::vector<poniaident::Identification>& results,
                 const std::vector<std::string>& dats) {
-    std::printf("{\"tool\":\"poniaident\",\"version\":\"%s\",\"dats\":%s,\"archives\":[", kVersion,
-                json_array(dats).c_str());
+    std::printf("{\"tool\":\"poniaident\",\"version\":\"%s\",\"dats\":%s,\"l3_sources\":%s,\"archives\":[", kVersion,
+                json_array(dats).c_str(), json_array(g_l3_sources).c_str());
     for (std::size_t i = 0; i < results.size(); ++i) {
         if (i) std::printf(",");
         print_archive_json(results[i], nullptr);
@@ -225,8 +233,8 @@ void print_json(const std::vector<poniaident::Identification>& results,
 // Line oriented output for a front end that wants to show progress: one JSON object per line,
 // flushed as soon as it is known. Lines are typed: header, archive, folder, skipped, summary.
 void print_ndjson_header(const std::vector<std::string>& dats) {
-    std::printf("{\"type\":\"header\",\"tool\":\"poniaident\",\"version\":\"%s\",\"dats\":%s}\n",
-                kVersion, json_array(dats).c_str());
+    std::printf("{\"type\":\"header\",\"tool\":\"poniaident\",\"version\":\"%s\",\"dats\":%s,\"l3_sources\":%s}\n",
+                kVersion, json_array(dats).c_str(), json_array(g_l3_sources).c_str());
     std::fflush(stdout);
 }
 
@@ -677,6 +685,8 @@ int main(int argc, char** argv) {
     std::vector<std::string> dat_paths;
     std::vector<std::string> pack_paths;
     std::vector<std::string> l3_paths;
+    std::vector<std::string> l3_rollup_paths;
+    bool no_l3 = false;
     bool json = false;
     bool ndjson = false;
     bool recursive = false;
@@ -704,6 +714,14 @@ int main(int argc, char** argv) {
                 return 2;
             }
             l3_paths.push_back(argv[++i]);
+        } else if (arg == "--l3-rollup") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "--l3-rollup needs a file\n");
+                return 2;
+            }
+            l3_rollup_paths.push_back(argv[++i]);
+        } else if (arg == "--no-l3") {
+            no_l3 = true;
         } else if (arg == "--index") {
             if (i + 1 >= argc) {
                 std::fprintf(stderr, "--index needs a file\n");
@@ -841,16 +859,35 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
-    // Published L3 results are an extra: the default file is used when present, never required.
-    if (l3_paths.empty()) {
-        const std::string found = find_default_file(argv[0], "l3_results.tsv");
-        if (!found.empty()) l3_paths.push_back(found);
+    // Published L3 results are an extra: the default files are used when present, never required,
+    // and --no-l3 turns them off entirely. Every file that was loaded is named in the JSON output.
+    if (no_l3 && (!l3_paths.empty() || !l3_rollup_paths.empty())) {
+        std::fprintf(stderr, "--no-l3 cannot be combined with --l3 or --l3-rollup\n");
+        return 2;
+    }
+    if (!no_l3) {
+        if (l3_paths.empty()) {
+            const std::string found = find_default_file(argv[0], "l3_results.tsv");
+            if (!found.empty()) l3_paths.push_back(found);
+        }
+        if (l3_rollup_paths.empty()) {
+            const std::string found = find_default_file(argv[0], "l3_results_rollup.tsv");
+            if (!found.empty()) l3_rollup_paths.push_back(found);
+        }
     }
     for (const std::string& l3_path : l3_paths) {
         if (!identifier.load_l3(l3_path, err)) {
             std::fprintf(stderr, "cannot load L3 results %s: %s\n", l3_path.c_str(), err.c_str());
             return 1;
         }
+        g_l3_sources.push_back(l3_path);
+    }
+    for (const std::string& l3_path : l3_rollup_paths) {
+        if (!identifier.load_l3_rollup(l3_path, err)) {
+            std::fprintf(stderr, "cannot load L3 rollup %s: %s\n", l3_path.c_str(), err.c_str());
+            return 1;
+        }
+        g_l3_sources.push_back(l3_path);
     }
 
     std::vector<poniaident::Identification> results;

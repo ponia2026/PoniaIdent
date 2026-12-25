@@ -34,6 +34,19 @@ Everyone else may keep using PoniaIdent under AGPL-3.0-or-later, free of charge.
 - Do not remove or alter licensing metadata written by the tool.
 - Name the product and version you integrated, once, when the agreement is signed.
 
+## Third-party data you must supply
+
+PoniaIdent reads dat files and answer packs; it does not contain them, and this license grants no rights in them.
+
+- Your own dat files stay yours. Data derived from FinalBurn Neo is bound by FBNeo's non-commercial terms: you may not
+  ship an FBNeo dat, nor a pack built from one, inside a paid product. Obtain it on the machine that needs it
+  (`fbneo -listinfo`) and keep it out of your distribution.
+- Data derived from MAME's list is program output under GPL-2.0-or-later. Ship the license texts in `licenses/` with
+  anything you redistribute from it.
+- EmuELEC's system definitions are GPL-2.0-or-later and non-commercial in practice: read the copy already on the
+  user's device, do not bundle one.
+- No emulator cores, in source or binary form, are licensed here.
+
 ## Warranty and liability
 
 Provided "as is", without warranty of any kind. Liability is limited to the fees paid in the twelve months before the

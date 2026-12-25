@@ -53,6 +53,10 @@ public:
     // the files add up. Returns false and fills err when the file holds no result.
     bool load_l3(const std::string& path, std::string& err);
 
+    // Loads the rollup file (l3_results_rollup.tsv): every content version of a set on a core,
+    // used only where the exact results have no line, never better than medium.
+    bool load_l3_rollup(const std::string& path, std::string& err);
+
     // Number of sets described by all loaded dats together.
     std::size_t set_count() const;
 

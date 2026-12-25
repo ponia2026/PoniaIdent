@@ -2,7 +2,7 @@
   "schema": 1,
   "generated_at": "2026-12-23T13:06:09+08:00",
   "generator": "fetch_dats script",
-  "note": "dat/*.dat and mame.xml are gitignored (see .gitignore); this file is the version pin and stays tracked",
+  "note": "dat/*.dat and mame.xml are gitignored (see .gitignore); this file is the version pin and stays tracked. Every input is reproducible from its source and none of it is shipped.",
   "datasets": [
     {
       "id": "mame-xml",
@@ -19,6 +19,24 @@
       "sha256": "340f4e9362ec1b5f208de43a6330dd3551dfa63b3d67bf198e540380b03fbeeb",
       "tracked": false,
       "note": "gitignored; regenerates in ~12s from the same mame.exe, so it is reproducible rather than stored"
+    },
+    {
+      "id": "fbneo-arcade-dat",
+      "role": "machine-list",
+      "source": "finalburnneo/FBNeo",
+      "version": "1.0.0.03",
+      "format": "logiqx-datafile",
+      "file": "fbneo_arcade.dat",
+      "generator": "fbneo -listinfo",
+      "sets": 9269,
+      "clones": 6323,
+      "roms": 179026,
+      "bytes": 15365406,
+      "sha256": "3360128a0d87ec47df551e110a2c65f95c6e3f9701876fa08569051271bf0012",
+      "tracked": false,
+      "distributable": false,
+      "license": "FBNeo license, non-commercial: may not be sold or bundled into a paid product (verbatim text in licenses/FBNeo-license.txt)",
+      "note": "Local development only. This file is never shipped: whoever needs it runs fbneo -listinfo on their own FBNeo install. The repository ships no FBNeo data."
     }
   ],
   "packs": [

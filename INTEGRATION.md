@@ -191,17 +191,32 @@ The engine does not run cores. It names the content a run belongs to, and reads 
   Ponia product on the machine shares; a machine is `install_id`. `user_token` proves a withdrawal and never travels
   in a batch. Details: `docs/19 §6`.
 - **Recording.** `prototype/tools/l3_client_reference.py` is the reference a sampler copies: results go to a local
-  queue first, a batch is exported on request, nothing is sent anywhere. It validates against the schema's whitelist
-  (and against the schema file itself when the `jsonschema` package is installed), so no path, machine name or account
-  can enter a report. Uploading is not built yet.
-- **Aggregating.** `prototype/tools/l3_aggregate.py` turns batches into `l3_results.tsv` + `MANIFEST.json`. One vote
-  per person: each user's own ok share (only `ok` counts; `partial` does not), averaged over users. A key is published
-  with at least 3 users and 3 installs. Verdicts are `high` (>= 0.90), `medium` (>= 0.50) and `fails`; a key whose
-  `core_hash` is empty is never `high`. `--commercial-only` keeps only batches whose consent allows commercial use.
-- **Using it.** `ident.load_l3("l3_results.tsv", err)` (CLI: `--l3`, or `l3_results.tsv` in `$PONIA_DAT_DIR`). Columns
-  are read by header name. Each core option then carries `l3_verdict` / `l3_users` / `l3_installs`, and a core the
-  content is reported to fail on is moved behind the others with the note `l3_fails_on_core`. A dat match says the
-  files are right; a failing run says this core still does not start them.
+  queue first, a batch is exported on request, nothing is sent anywhere. The rules a batch must follow live in
+  `prototype/tools/l3_contract.py` (mirroring the schema; also checked against the schema file itself when the
+  `jsonschema` package is installed), so no path, machine name or account can enter a report. One run belongs to one
+  archive. Device specs stay local unless the batch is exported with device consent. Uploading is not built yet.
+- **Aggregating.** `prototype/tools/l3_aggregate.py` turns batches into `l3_results.tsv`, `l3_results_rollup.tsv` and
+  `MANIFEST.json`. The exact key is `(romset, crc_set_hash, hash_algo, core)`: the core binary is not in it (each rebuild
+  would otherwise need its own three people), it is summed up as `builds` and `trusted` instead. romset stays in it,
+  because MAME style cores pick the machine by set name. One vote per person: each user's own ok share (only `ok`
+  counts; `partial` does not), averaged over users. A row is published with at least 3 users and 3 installs. Verdicts
+  are `high` (>= 0.90), `medium` (>= 0.50) and `fails`; an untrusted row (no sampler could read its core binary) is
+  never `high`. `--commercial-only` keeps only batches whose consent allows commercial use.
+- **Rollup.** `l3_results_rollup.tsv`, keyed `(romset, core)` over every content version, is what is left to say after
+  a dat update changed a content key. It is used only where the exact file has no line, never better than `medium`.
+- **Using it.** `ident.load_l3("l3_results.tsv", err)` and `ident.load_l3_rollup("l3_results_rollup.tsv", err)`
+  (CLI: `--l3`, `--l3-rollup`, or the same file names in `$PONIA_DAT_DIR`; `--no-l3` loads none; the JSON names what
+  was loaded in `l3_sources`). Columns are read by header name. Each core option then carries `l3_verdict` /
+  `l3_users` / `l3_installs` / `l3_scope` (`exact` or `rollup`), and a core the content is reported to fail on is moved
+  behind the others with the note `l3_fails_on_core` (or `l3_fails_on_core_rollup`). A dat match says the files are
+  right; a failing run says this core still does not start them.
+- **Provenance and licensing.** A content key is only a name in the vocabulary of one dat: the same set has different
+  `crc_set_hash` values under MAME's list and under FBNeo's. Both lists are inputs the operator obtains themselves
+  (`dat/README.md`, `dat/MANIFEST.json`); the repository and its releases ship neither. FBNeo's terms are
+  non-commercial, so a paid product must not bundle an FBNeo dat or a pack built from it — it reads the user's own
+  file, or answers with `archive_hash` keys. The published `l3_results.tsv` therefore starts with `#` lines naming
+  the dat source, and `MANIFEST.json` carries the same notice; the engine skips `#` lines, so a consumer that only
+  wants the rows is unaffected.
 
 ## Messages and translation
 

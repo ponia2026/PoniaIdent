@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
+# Copyright (c) 2026 Ponia
+"""Tests for the L3 tools: the contract, the reference sampler and the aggregator.
+
+Run: python3 prototype/tests/test_l3_tools.py (also registered with ctest). Standard library only.
+"""
+import gzip
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+import uuid
+
+TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools")
+sys.path.insert(0, TOOLS)
+import l3_aggregate  # noqa: E402
+import l3_contract  # noqa: E402
+
+SET_ALGO = l3_contract.SET_HASH_ALGO
+CLIENT = os.path.join(TOOLS, "l3_client_reference.py")
+
+FIXTURE = {
+    "schema": "poniaident.l3/1",
+    "batch_id": "0f3c1a2e-8a4b-4c21-9c77-3d1ff50a9b11",
+    "user_id": "u_7F3KQM4T9XB2ND6RVH8J5CPW0Z",
+    "install_id": "5b0f2b7e-2c33-4c0a-8f4e-1a7c9d6b2e10",
+    "client": {"app": "PoniaMDM/0.9.1", "platform": "windows", "locale": "zh-TW"},
+    "consent": {"upload": True, "device": True, "commercial": True},
+    "reports": [
+        {"report_id": "8a1f0c62-3d5e-4b7a-9e21-6c0d4b8f1a33", "observed_at": "2026-12-25T21:04:11+08:00",
+         "romset": "sf2ce", "crc_set_hash": "3f9a1c8e2b7d4a60", "hash_algo": SET_ALGO, "core": "fbneo",
+         "core_hash": "b71e0c44a9d2f358", "core_build": "1.0.0.03", "result": "ok", "first_frame_ms": 812,
+         "frames": 3600, "archive_kind": "zip", "romset_bytes": 4218880,
+         "device": {"cpu": "i7-12700", "gpu": "RTX3060", "os": "Win11 23H2", "ram_gb": 32}, "app": "PoniaMDM/0.9.1"},
+        {"report_id": "c4b2e7d1-9a03-4f66-8b57-2d1e6a90c7f2", "observed_at": "2026-12-25T21:04:39+08:00",
+         "romset": "kof98", "crc_set_hash": "91d5be0c7a2f4418", "hash_algo": SET_ALGO, "core": "fbneo",
+         "core_hash": "", "result": "fail", "fail_stage": "load", "archive_kind": "zip",
+         "romset_bytes": 39845888, "app": "PoniaMDM/0.9.1"},
+    ],
+}
+
+CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+
+def user(n):
+    return "u_" + "".join(CROCKFORD[(n >> (5 * i)) & 31] for i in range(26))
+
+
+def report(result="ok", romset="sf2ce", crc="1111222233334444", core="fbneo", core_hash="aaaaaaaaaaaaaaaa",
+           when="2026-12-25T12:00:00+08:00"):
+    return {"report_id": str(uuid.uuid4()), "observed_at": when, "romset": romset, "crc_set_hash": crc,
+            "hash_algo": SET_ALGO, "core": core, "core_hash": core_hash, "result": result, "app": "Test/1"}
+
+
+def batch(user_id, install_id, reports, commercial=True):
+    return {"schema": "poniaident.l3/1", "batch_id": str(uuid.uuid4()), "user_id": user_id,
+            "install_id": install_id, "client": {"app": "Test/1", "platform": "linux"},
+            "consent": {"upload": True, "device": False, "commercial": commercial}, "reports": reports}
+
+
+def run_aggregate(batches, **options):
+    named = [("b%d" % i, b) for i, b in enumerate(batches)]
+    return l3_aggregate.aggregate(named, **options)
+
+
+def one_person_per_machine(results_by_person, **report_args):
+    """[result per person] -> batches, each person on their own machine."""
+    return [batch(user(i + 1), str(uuid.uuid4()), [report(result, **report_args)])
+            for i, result in enumerate(results_by_person)]
+
+
+class ContractTest(unittest.TestCase):
+    def test_fixture_is_valid(self):
+        self.assertEqual(l3_contract.batch_problems(FIXTURE), [])
+
+    def test_whitelist_and_identity(self):
+        no_user = dict(FIXTURE)
+        del no_user["user_id"]
+        self.assertTrue(l3_contract.batch_problems(no_user))
+        with_path = json.loads(json.dumps(FIXTURE))
+        with_path["reports"][0]["path"] = "C:/roms/sf2ce.zip"
+        self.assertTrue(any("unknown fields: path" in p for p in l3_contract.batch_problems(with_path)))
+        upload_off = json.loads(json.dumps(FIXTURE))
+        upload_off["consent"]["upload"] = False
+        self.assertTrue(l3_contract.batch_problems(upload_off))
+        device_off = json.loads(json.dumps(FIXTURE))
+        device_off["consent"]["device"] = False
+        self.assertTrue(any("device sent without" in p for p in l3_contract.batch_problems(device_off)))
+
+    def test_unreadable_batch_is_an_error_not_a_crash(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "bad.json")
+            with open(path, "w") as handle:
+                handle.write("{not json")
+            with self.assertRaises(l3_contract.BatchError):
+                l3_contract.read_batch(path)
+
+
+class AggregateTest(unittest.TestCase):
+    def test_one_vote_per_person(self):
+        # A on five machines all ok, B fail, C ok, D partial: per person (1+0+1+0)/4 = 0.5.
+        batches = [batch(user(1), str(uuid.uuid4()), [report("ok")]) for _ in range(5)]
+        batches += one_person_per_machine(["fail", "ok", "partial"])
+        batches[5]["user_id"], batches[6]["user_id"], batches[7]["user_id"] = user(2), user(3), user(4)
+        rows, _, manifest = run_aggregate(batches)
+        self.assertEqual(len(rows), 1)
+        row = dict(zip(l3_aggregate.COLUMNS, rows[0]))
+        self.assertEqual((row["users"], row["installs"], row["ok_ratio"], row["verdict"]), ("4", "8", "0.5000", "medium"))
+        self.assertEqual(manifest["users"], 4)
+
+    def test_builds_are_merged_not_split(self):
+        # Two builds of one core, two people each: four people together pass the threshold.
+        batches = one_person_per_machine(["ok", "ok"], core_hash="aaaaaaaaaaaaaaaa")
+        batches += [batch(user(10 + i), str(uuid.uuid4()), [report("ok", core_hash="bbbbbbbbbbbbbbbb")]) for i in range(2)]
+        rows, _, manifest = run_aggregate(batches)
+        self.assertEqual(manifest["keys_published"], 1)
+        row = dict(zip(l3_aggregate.COLUMNS, rows[0]))
+        self.assertEqual((row["users"], row["builds"], row["trusted"], row["verdict"]), ("4", "2", "1", "high"))
+
+    def test_romset_stays_in_the_key(self):
+        # Same roms, different set names: different machines, so different rows.
+        batches = one_person_per_machine(["ok"] * 3, romset="32x") + one_person_per_machine(["fail"] * 3, romset="32xj")
+        for i, b in enumerate(batches):
+            b["user_id"] = user(20 + i)
+        rows, _, _ = run_aggregate(batches)
+        self.assertEqual(sorted((r[0], r[4]) for r in rows), [("32x", "high"), ("32xj", "fails")])
+
+    def test_untrusted_is_never_high(self):
+        rows, _, manifest = run_aggregate(one_person_per_machine(["ok"] * 3, core_hash=""))
+        row = dict(zip(l3_aggregate.COLUMNS, rows[0]))
+        self.assertEqual((row["verdict"], row["builds"], row["trusted"]), ("medium", "0", "0"))
+        self.assertEqual(manifest["keys_untrusted"], 1)
+
+    def test_threshold(self):
+        rows, _, manifest = run_aggregate(one_person_per_machine(["ok"] * 2))
+        self.assertEqual((rows, manifest["keys_held_back"]), ([], 1))
+        # Three people but only two machines between them: still held back.
+        batches = one_person_per_machine(["ok"] * 3)
+        batches[2]["install_id"] = batches[1]["install_id"]
+        rows, _, _ = run_aggregate(batches)
+        self.assertEqual(rows, [])
+
+    def test_honest_player_is_not_quarantined(self):
+        # 20 games, all ok, over 20 days: what an honest player sends.
+        spread = [report("ok", romset="g%d" % d, when="2026-12-%02dT20:00:00+08:00" % (d + 1)) for d in range(20)]
+        batches = [batch(user(30), str(uuid.uuid4()), spread)]
+        batches += [batch(user(31 + i), str(uuid.uuid4()), [report("ok", romset="g0")]) for i in range(2)]
+        rows, _, manifest = run_aggregate(batches)
+        self.assertEqual(manifest["installs_quarantined"], 0)
+        self.assertIn("g0", [r[0] for r in rows])
+
+    def test_burst_is_quarantined(self):
+        burst = [report("ok", romset="g%d" % i, when="2026-12-25T20:00:%02d+08:00" % i) for i in range(20)]
+        same_second = [report(r, romset="h%d" % i, when="2026-12-25T21:00:00+08:00")
+                       for i, r in enumerate(["ok", "fail"] * 10)]
+        mixed_fast = [report(r, romset="k%d" % i, when="2026-12-25T22:00:%02d+08:00" % i)
+                      for i, r in enumerate(["ok", "fail"] * 10)]
+        _, _, manifest = run_aggregate([batch(user(40), str(uuid.uuid4()), burst),
+                                        batch(user(41), str(uuid.uuid4()), same_second),
+                                        batch(user(42), str(uuid.uuid4()), mixed_fast)])
+        # all ok within a minute and all in one second are machine made; mixed results over 20 s are not
+        self.assertEqual(manifest["installs_quarantined"], 2)
+
+    def test_resent_reports_count_once(self):
+        batches = one_person_per_machine(["ok"] * 3)
+        rows, _, manifest = run_aggregate(batches + [json.loads(json.dumps(batches[0]))])
+        self.assertEqual(manifest["reports"], 3)
+
+    def test_rollup_keeps_old_votes_at_medium(self):
+        # Two content versions of one set, two people each: no exact row, one rollup row.
+        batches = one_person_per_machine(["ok", "ok"], crc="1111111111111111")
+        batches += [batch(user(50 + i), str(uuid.uuid4()), [report("ok", crc="2222222222222222")]) for i in range(2)]
+        rows, rollup, manifest = run_aggregate(batches)
+        self.assertEqual(rows, [])
+        self.assertEqual(len(rollup), 1)
+        row = dict(zip(l3_aggregate.ROLLUP_COLUMNS, rollup[0]))
+        self.assertEqual((row["users"], row["contents"], row["verdict"]), ("4", "2", "medium"))
+        self.assertEqual(manifest["rollup_published"], 1)
+
+    def test_commercial_only(self):
+        batches = one_person_per_machine(["ok"] * 3)
+        batches[0]["consent"]["commercial"] = False
+        rows, _, _ = run_aggregate(batches, commercial_only=True)
+        self.assertEqual(rows, [])
+
+
+class ClientTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.dir = self.folder.name
+        self.identity = os.path.join(self.dir, "identity.json")
+        self.state = os.path.join(self.dir, "state")
+        self.key_file = os.path.join(self.dir, "key.json")
+        with open(self.key_file, "w") as handle:
+            json.dump({"l3_key": {"romset": "sf2ce", "hash_algo": SET_ALGO, "hash": "1111222233334444"}}, handle)
+        self.assertEqual(self.client("init").returncode, 0)
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def client(self, *args):
+        return subprocess.run([sys.executable, CLIENT, "--state", self.state, "--identity", self.identity] + list(args),
+                              capture_output=True, text=True)
+
+    def queue(self, count):
+        lines = []
+        for i in range(count):
+            r = report("ok")
+            r["observed_at"] = "2026-12-25T12:%02d:%02d+08:00" % (i // 60 % 60, i % 60)
+            lines.append(json.dumps(r))
+        with open(os.path.join(self.state, "queue.jsonl"), "w") as handle:
+            handle.write("\n".join(lines) + "\n")
+
+    def exported_count(self):
+        path = os.path.join(self.state, "exported.jsonl")
+        if not os.path.exists(path):
+            return 0
+        with open(path) as handle:
+            return sum(1 for line in handle if line.strip())
+
+    def reports_in(self, path):
+        with gzip.open(path) as handle:
+            return json.load(handle)["reports"]
+
+    def test_split_export_writes_every_report(self):
+        self.queue(501)
+        out = os.path.join(self.dir, "batch.json.gz")
+        result = self.client("export", "--out", out, "--platform", "linux")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        parts = [os.path.join(self.dir, "batch-%d.json.gz" % n) for n in (1, 2)]
+        self.assertEqual([len(self.reports_in(p)) for p in parts], [500, 1])
+        self.assertEqual(self.exported_count(), 501)
+
+    def test_bad_name_exports_nothing(self):
+        self.queue(501)
+        result = self.client("export", "--out", os.path.join(self.dir, "batch.gz"), "--platform", "linux")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(".json.gz", result.stderr)
+        self.assertEqual(self.exported_count(), 0)
+        self.assertEqual([n for n in os.listdir(self.dir) if n.startswith("batch")], [])
+
+    def test_existing_batch_is_not_overwritten(self):
+        self.queue(3)
+        out = os.path.join(self.dir, "batch.json.gz")
+        with open(out, "wb") as handle:
+            handle.write(b"an earlier batch")
+        self.assertNotEqual(self.client("export", "--out", out, "--platform", "linux").returncode, 0)
+        self.assertEqual(self.exported_count(), 0)
+        self.assertEqual(self.client("export", "--out", out, "--platform", "linux", "--force").returncode, 0)
+        self.assertEqual(self.exported_count(), 3)
+
+    def test_device_leaves_only_with_consent(self):
+        args = ["record", "--identify-json", self.key_file, "--core", "fbneo", "--result", "ok",
+                "--device-cpu", "i7", "--device-ram-gb", "16"]
+        self.assertEqual(self.client(*args).returncode, 0)
+        off = os.path.join(self.dir, "off.json.gz")
+        self.assertEqual(self.client("export", "--out", off, "--platform", "linux").returncode, 0)
+        self.assertNotIn("device", self.reports_in(off)[0])
+        self.assertEqual(self.client(*args).returncode, 0)
+        on = os.path.join(self.dir, "on.json.gz")
+        self.assertEqual(self.client("export", "--out", on, "--platform", "linux", "--consent-device").returncode, 0)
+        self.assertEqual(self.reports_in(on)[0]["device"], {"cpu": "i7", "ram_gb": 16})
+
+    def test_one_run_is_one_archive(self):
+        scan = os.path.join(self.dir, "scan.json")
+        archive = {"l3_key": {"romset": "sf2ce", "hash_algo": SET_ALGO, "hash": "1111222233334444"}}
+        with open(scan, "w") as handle:
+            json.dump({"archives": [dict(archive, path="/r/sf2ce.zip"), dict(archive, path="/r/kof98.zip")]}, handle)
+        base = ["record", "--identify-json", scan, "--core", "fbneo", "--result", "ok"]
+        self.assertNotEqual(self.client(*base).returncode, 0)
+        self.assertEqual(self.client(*(base + ["--archive", "sf2ce.zip"])).returncode, 0)
+
+    def test_reset_identity_keeps_the_old_one_for_withdrawal(self):
+        with open(self.identity) as handle:
+            before = json.load(handle)
+        self.assertEqual(self.client("init", "--reset-identity").returncode, 0)
+        with open(self.identity) as handle:
+            after = json.load(handle)
+        self.assertNotEqual(after["user_id"], before["user_id"])
+        self.assertEqual(after["previous"][0]["user_token"], before["user_token"])
+
+    def test_missing_install_is_a_message(self):
+        os.remove(os.path.join(self.state, "install.json"))
+        self.queue(1)
+        result = self.client("export", "--out", os.path.join(self.dir, "x.json.gz"), "--platform", "linux")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("run init first", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

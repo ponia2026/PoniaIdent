@@ -90,7 +90,8 @@ int main() {
     L3Verdict verdict;
     check(results.find("sf2ce", set_algo, "1111222233334444", "fbneo", verdict), "found");
     check(verdict.users == 6, "users of two binaries take the larger line, never the sum");
-    check(verdict.installs == 11, "installs of two binaries add up");
+    check(verdict.installs == 7, "installs of two binaries take the larger line too");
+    check(verdict.scope == "exact", "an exact line says so");
     check(verdict.ok_ratio > 0.199 && verdict.ok_ratio < 0.201, "ok ratio weighted by users");
     check(verdict.verdict == "fails", "combined verdict");
     check(!results.find("sf2ce", set_algo, "1111222233334444", "mame2010", verdict),
@@ -113,6 +114,70 @@ int main() {
         check(missing_column.load_text("romset\tcrc_set_hash\thash_algo\tcore\tcore_hash\tinstalls\tok_ratio\n"
                                        "a\tb\tc\td\te\t5\t1.0\n") == 0,
               "a header without the users column is refused as a whole");
+        L3Results no_trust;
+        check(no_trust.load_text("romset\tcrc_set_hash\thash_algo\tcore\tusers\tinstalls\tok_ratio\n"
+                                 "a\tb\tc\td\t5\t5\t1.0\n") == 0,
+              "a header with neither trusted nor core_hash is refused: trust cannot be told");
+    }
+
+    // The current layout: the core binary is out of the key; builds and trusted say what is behind it.
+    {
+        L3Results current;
+        const std::string text =
+            "romset\tcrc_set_hash\thash_algo\tcore\tverdict\tusers\tinstalls\tok_ratio\tbuilds\ttrusted\n"
+            "sf2\t1234123412341234\t" + set_algo + "\tfbneo\thigh\t4\t4\t1.0\t2\t1\n"
+            "sf2\t1234123412341234\t" + set_algo + "\tmame2010\thigh\t3\t3\t1.0\t0\t0\n";
+        check(current.load_text(text) == 2, "the current layout is read");
+        check(current.find("sf2", set_algo, "1234123412341234", "fbneo", verdict) && verdict.verdict == "high" &&
+                  verdict.users == 4,
+              "a trusted line can be high");
+        check(current.find("sf2", set_algo, "1234123412341234", "mame2010", verdict) && verdict.verdict == "medium",
+              "trusted 0 holds a line at medium even with a perfect ratio");
+    }
+
+    // Rollup: any version of a set on a core. Never better than medium, and the two files cannot be
+    // loaded the wrong way round.
+    {
+        const std::string rollup_text =
+            std::string("# rollup\n") +
+            "romset\tcore\tverdict\tusers\tinstalls\tok_ratio\tcontents\tbuilds\ttrusted\n"
+            "sf2\tfbneo\tmedium\t9\t9\t1.0\t3\t2\t1\n"
+            "sf2\tmame2003_plus\tfails\t5\t6\t0.1\t2\t1\t1\n";
+        L3Results rolled;
+        check(rolled.load_rollup_text(rollup_text) == 2 && rolled.rollup_size() == 2 && rolled.size() == 0,
+              "a rollup file is read as rollup");
+        check(rolled.find_rollup("sf2", "fbneo", verdict) && verdict.verdict == "medium" && verdict.scope == "rollup",
+              "a perfect rollup line is still only medium");
+        check(rolled.find_rollup("sf2", "mame2003_plus", verdict) && verdict.verdict == "fails" &&
+                  verdict.installs == 6,
+              "a failing rollup line stays fails");
+        L3Results wrong_way;
+        check(wrong_way.load_rollup_text(table) == 0, "an exact file is not taken for a rollup");
+        check(wrong_way.load_text(rollup_text) == 0, "a rollup file is not taken for exact results");
+
+        // An answer whose content key has no exact line: the rollup decides, and reorders too.
+        L3Results both = rolled;
+        both.load_text(table);
+        Identification newer;
+        newer.path = "/roms/sf2.zip";
+        newer.archive_hash = "1212121212121212";
+        newer.candidates.push_back(certain_set("sf2", "abababababababab"));  // a key no exact line has
+        newer.core_choice.core = "mame2003_plus";
+        newer.core_choice.options = {option("mame2003_plus"), option("fbneo")};
+        apply_l3(newer, both);
+        const std::vector<CoreOption>& o = newer.core_choice.options;
+        check(o[0].core == "fbneo" && o[0].l3_scope == "rollup" && o[0].l3_verdict == "medium",
+              "the rollup answer comes first when it runs");
+        check(o[1].core == "mame2003_plus" && o[1].l3_verdict == "fails" && o[1].l3_scope == "rollup",
+              "a rollup fails moves the core last");
+        std::size_t rollup_notes = 0;
+        for (const Message& note : newer.core_choice.notes) rollup_notes += note.code == "l3_fails_on_core_rollup";
+        check(rollup_notes == 1, "the move says it comes from an older version of the set");
+        apply_l3(newer, both);
+        rollup_notes = 0;
+        for (const Message& note : newer.core_choice.notes) rollup_notes += note.code == "l3_fails_on_core_rollup";
+        check(rollup_notes == 1 && newer.core_choice.options[0].core == "fbneo",
+              "applying twice changes nothing the second time");
     }
 
     // An L2 answer whose first core is reported to fail: it moves behind the one that runs.
