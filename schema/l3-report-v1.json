@@ -41,7 +41,7 @@
           "description": "Box 1: upload results. A batch is only ever sent when this is true; false here is a client bug and is refused."
         },
         "device": { "type": "boolean", "description": "Box 3: include device specs. When false, no report may carry `device`." },
-        "commercial": { "type": "boolean", "description": "Box 2: aggregated results may be used in commercial versions." }
+        "commercial": { "type": "boolean", "description": "Box 2: aggregated results may be used in commercial versions. Box 2 as it is at the moment of this upload; it applies to every report of the batch and is final for them (a later change of box 2 only affects later uploads). See schema/README.md, 'Commercial consent is fixed at upload'." }
       }
     },
     "reports": {

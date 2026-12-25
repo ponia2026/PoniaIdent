@@ -264,6 +264,25 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(self.client("export", "--out", on, "--platform", "linux", "--consent-device").returncode, 0)
         self.assertEqual(self.reports_in(on)[0]["device"], {"cpu": "i7", "ram_gb": 16})
 
+    def test_commercial_consent_is_fixed_at_upload(self):
+        record = ["record", "--identify-json", self.key_file, "--core", "fbneo", "--result", "ok"]
+        self.assertEqual(self.client(*record).returncode, 0)
+        self.assertEqual(self.client(*record).returncode, 0)
+        on = os.path.join(self.dir, "on.json.gz")
+        self.assertEqual(self.client("export", "--out", on, "--platform", "linux", "--consent-commercial").returncode, 0)
+        self.assertEqual(self.client(*record).returncode, 0)  # recorded after box 2 was turned off
+        off = os.path.join(self.dir, "off.json.gz")
+        self.assertEqual(self.client("export", "--out", off, "--platform", "linux").returncode, 0)
+
+        first = l3_contract.read_batch(on)
+        later = l3_contract.read_batch(off)
+        self.assertEqual((first["consent"]["commercial"], len(first["reports"])), (True, 2))
+        self.assertEqual((later["consent"]["commercial"], len(later["reports"])), (False, 1))
+        # The first upload keeps its permission: turning box 2 off later only affects later uploads.
+        _, _, manifest = l3_aggregate.aggregate([("on", first), ("off", later)], min_users=1, min_installs=1,
+                                                commercial_only=True)
+        self.assertEqual(manifest["reports"], 2)
+
     def test_one_run_is_one_archive(self):
         scan = os.path.join(self.dir, "scan.json")
         archive = {"l3_key": {"romset": "sf2ce", "hash_algo": SET_ALGO, "hash": "1111222233334444"}}

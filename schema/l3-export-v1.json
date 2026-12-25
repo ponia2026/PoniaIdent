@@ -25,7 +25,7 @@
     },
     "consent_commercial": {
       "type": "boolean",
-      "description": "Box 2 of the batch this report came in. Decides whether the report may enter the commercial data line."
+      "description": "Box 2 of the batch this report came in, stored once when the report was accepted and never changed afterwards. Decides whether the report may enter the commercial data line. A report with no stored value is exported as false."
     },
     "client_platform": { "enum": ["windows", "linux", "macos", "android"] },
     "schema": { "const": "poniaident.l3/1", "description": "The report schema the batch was sent with." },

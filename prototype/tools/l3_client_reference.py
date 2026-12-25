@@ -262,6 +262,8 @@ def command_export(args):
     client = {"app": args.app, "platform": args.platform}
     if args.locale:
         client["locale"] = args.locale
+    # Consent is what the boxes say now, at upload: every report of this export goes under it, and
+    # it is final for them (see schema/README.md, "Consent is fixed at upload").
     consent = {"upload": True, "device": bool(args.consent_device), "commercial": bool(args.consent_commercial)}
     if not consent["device"]:
         pending = [{k: v for k, v in r.items() if k != "device"} for r in pending]  # box 3 off: no field at all
@@ -299,7 +301,8 @@ def command_export(args):
         with open(exported_path, "a", encoding="utf-8") as handle:
             for report in chunk:
                 handle.write(report["report_id"] + "\n")
-    print("exported %d reports to %s" % (len(pending), ", ".join(paths)))
+    print("exported %d reports to %s (%s commercial use)"
+          % (len(pending), ", ".join(paths), "allowing" if consent["commercial"] else "not allowing"))
     return 0
 
 

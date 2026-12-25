@@ -8,6 +8,44 @@ The formats here are owned by PoniaIdent. Samplers (PoniaMDM and others) and the
 | `l3-report-v1.json` | one batch a sampler sends (`POST /v1/reports`) | samplers | the ingest side |
 | `l3-export-v1.json` | one line of the raw export (`GET /v1/export`) | the ingest side | PoniaIdent's daily aggregation |
 
+## Commercial consent is fixed at upload
+
+One flag, at three places, always meaning the same thing: **box 2 of the consent screen ("aggregated
+results may be used in commercial versions") as it was when the batch was uploaded.**
+
+| Where | Field | Who sets it |
+|---|---|---|
+| batch (`l3-report-v1.json`) | `consent.commercial` (boolean, required) | the sampler, from box 2 at the moment it uploads |
+| stored report (ingest side) | one `consent_commercial` value per report, copied from its batch | the ingest side, once, when the report is accepted |
+| export line (`l3-export-v1.json`) | `consent_commercial` | the ingest side, as stored |
+
+The rule is deliberately simple:
+
+1. **Choose before giving data.** A person can give data and refuse commercial use from the first
+   upload on: box 1 on, box 2 off is a normal, fully supported choice. Box 2 is off by default.
+2. **What is uploaded keeps the status it was uploaded with.** A report sent while box 2 was on stays
+   usable commercially; one sent while it was off never becomes commercial. Changing box 2 later
+   only decides how *later* uploads are sent; it changes nothing already uploaded.
+3. **Withdrawal is a different thing.** Deleting one's data (`DELETE /v1/users/...`) removes the raw
+   reports from every future aggregation, commercial or not; aggregates already published are counts
+   and are not withdrawn. That is the only way to take data back.
+
+What each side does:
+
+- **Sampler (PoniaMDM).** Put `consent.commercial` = box 2 *now* on every batch it uploads. Reports
+  waiting in the local queue have no consent of their own: they go out under the box as it is when
+  they are sent, so one upload is one consent state and no splitting is needed. Say rules 1 to 3 on
+  the consent screen in plain words, next to box 2, before the first upload, for example: "Box 2
+  applies to what you upload while it is on. Turning it off later stops it for future uploads; what
+  was already uploaded keeps the permission it was given. To take your data back entirely, use
+  'Delete my uploads'." The binding wording is the consent text of docs/17 §8 (owned by
+  PoniaIdent; the app renders it, it does not rewrite it).
+- **Ingest side (PoniaWeb).** Store `consent_commercial` with each report from the batch it came in,
+  never update it afterwards (a later batch with another value affects only its own reports), and
+  export it on every line. A report with no stored value must be exported as `false`.
+- **Aggregation (PoniaIdent).** The commercial data line counts exactly the reports whose
+  `consent_commercial` is `true`; anything without the field counts as `false`.
+
 ## Raw export: `GET /v1/export?day=YYYY-MM-DD`
 
 There is no R2: the ingest side keeps raw reports in D1 for 90 days, and a daily job in the
@@ -52,8 +90,8 @@ they are exported). Without an index, the puller asks for every day of its range
 `prototype/tools/l3_contract.py`), so the ingest side may serve its stored rows as they are: `null`
 for an absent field, `device_json` as a string, `received_at` with milliseconds, no `export` marker.
 One thing cannot be guessed: **a line without `consent_commercial` is taken as not consenting** and
-stays out of the commercial data line. Until the ingest side stores box 2, the commercial results
-stay empty.
+stays out of the commercial data line (see "Commercial consent is fixed at upload" above). Until the
+ingest side stores box 2, the commercial results stay empty.
 
 ## Withdrawal list: `GET /v1/revoked`
 
