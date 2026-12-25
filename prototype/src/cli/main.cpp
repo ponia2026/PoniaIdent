@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
 // Copyright (c) 2026 Ponia
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
 
 #include "poniaident/collection.h"
+#include "poniaident/declaration.h"
 #include "poniaident/identify.h"
 #include "poniaident/layout.h"
 #include "poniaident/pack.h"
+#include "poniaident/platform.h"
 
 namespace {
 
@@ -26,6 +31,8 @@ void print_usage() {
         "  poniaident pack <out.pidb> --dat <file> [--dat <file> ...]\n"
         "  poniaident plan <pegasus-root> [--pack <file> | --dat <file>] [--json]    read the core each Pegasus game declares\n"
         "  poniaident survey <root> [--json]    what kind of collection a folder is\n"
+        "  poniaident declare <root> [--table <file>] [--json]    L0: the core the front end declares\n"
+        "  poniaident platform <folder|archive> [--index <file>] [--json]    L1: platform of each romset, by name only\n"
         "\n"
         "options:\n"
         "  --pack <file> answer pack to match against; without --pack and --dat the\n"
@@ -33,6 +40,9 @@ void print_usage() {
         "  --dat <file>  MAME or FBNeo style xml dat to match against (may be repeated:\n"
         "                earlier sources win ties). `pack` turns dats into a pack.\n"
         "  --json        machine readable output for other programs\n"
+        "  --index <f>   L1 index, text or .pidx; default romset_to_sourcefile.pidx or .tsv next to the program\n"
+        "  --write-index <f>  platform: also write the loaded index as a binary .pidx file\n"
+        "  --table <f>   EmuELEC system table; default emuelec_systems.tsv next to the program\n"
         "  --ndjson      one JSON object per line, written folder by folder as the scan\n"
         "                goes (header, archive, folder, skipped, summary lines)\n"
         "  --recursive   scan the folder and every folder below it (-r)\n"
@@ -226,15 +236,17 @@ bool file_exists(const std::string& path) {
 
 // The answer pack that is installed together with the program: next to the executable, or in
 // the current folder. Empty when there is none.
-std::string find_default_pack(const char* argv0) {
+std::string find_default_file(const char* argv0, const std::string& name) {
     const std::string program = argv0 ? argv0 : "";
     const std::size_t slash = program.find_last_of("/\\");
     const std::string folder = slash == std::string::npos ? std::string() : program.substr(0, slash + 1);
-    for (const std::string& candidate : {folder + "poniaident.pidb", std::string("poniaident.pidb")}) {
+    for (const std::string& candidate : {folder + name, name}) {
         if (file_exists(candidate)) return candidate;
     }
     return std::string();
 }
+
+std::string find_default_pack(const char* argv0) { return find_default_file(argv0, "poniaident.pidb"); }
 
 std::string short_name(const std::string& path) {
     const std::size_t slash = path.find_last_of("/\\");
@@ -437,6 +449,159 @@ int run_plan(const std::string& root, const poniaident::Identifier& identifier, 
     return 0;
 }
 
+void print_declaration_json(const poniaident::Declaration& d) {
+    std::printf("{\"system\":\"%s\",\"game\":\"%s\",\"core\":\"%s\",\"candidates\":[", json_escape(d.system).c_str(),
+                json_escape(d.game).c_str(), json_escape(d.core).c_str());
+    for (std::size_t i = 0; i < d.candidates.size(); ++i) {
+        std::printf("%s\"%s\"", i ? "," : "", json_escape(d.candidates[i]).c_str());
+    }
+    std::printf("],\"source\":\"%s\",\"confidence\":\"%s\",\"version_tag\":\"%s\",\"ambiguous\":%s}",
+                json_escape(d.source).c_str(), json_escape(d.confidence).c_str(), json_escape(d.version_tag).c_str(),
+                d.ambiguous ? "true" : "false");
+}
+
+// L0: what the front end itself says. Pegasus names a core per collection or game; an EmuELEC
+// drive only has folder names, which are matched against every release's system list.
+int run_declare(const std::string& root, const std::string& table_path, bool json) {
+    std::vector<poniaident::Declaration> declarations;
+    std::string err;
+    const poniaident::Layout layout = poniaident::detect_layout(root);
+    std::string extra_json;
+    std::string extra_text;
+
+    if (layout == poniaident::Layout::pegasus) {
+        poniaident::PegasusDeclareSummary summary;
+        if (!poniaident::declare_pegasus(root, declarations, summary, err)) {
+            std::fprintf(stderr, "%s\n", err.c_str());
+            return 1;
+        }
+        extra_text = std::to_string(summary.games) + " games, " + std::to_string(summary.declared) +
+                     " declare a core, " + std::to_string(summary.undeclared) + " declare nothing";
+        extra_json = "\"games\":" + std::to_string(summary.games) + ",\"declared\":" + std::to_string(summary.declared) +
+                     ",\"undeclared\":" + std::to_string(summary.undeclared);
+    } else if (layout == poniaident::Layout::emuelec) {
+        poniaident::EmuelecTable table;
+        if (!table.load_tsv(table_path, err)) {
+            std::fprintf(stderr, "cannot load EmuELEC table: %s\n", err.c_str());
+            return 1;
+        }
+        poniaident::EmuelecResult result;
+        if (!poniaident::declare_emuelec(root, table, result, err)) {
+            std::fprintf(stderr, "%s\n", err.c_str());
+            return 1;
+        }
+        declarations = result.declarations;
+        std::string tied;
+        for (const std::string& tag : result.tied_tags) tied += (tied.empty() ? "" : ",") + tag;
+        extra_text = "release " + (result.version_tag.empty() ? std::string("unknown") : result.version_tag) + " (" +
+                     result.confidence + (result.tied_tags.size() > 1 ? ", tied: " + tied : std::string()) + "), " +
+                     std::to_string(result.ignored.size()) + " folders are no system of any release";
+        extra_json = "\"version_tag\":\"" + json_escape(result.version_tag) + "\",\"confidence\":\"" + result.confidence +
+                     "\",\"tied\":\"" + json_escape(tied) + "\",\"ignored\":" + std::to_string(result.ignored.size());
+    } else {
+        std::fprintf(stderr, "no front end definition found: declare reads Pegasus or EmuELEC collections\n");
+        return 1;
+    }
+
+    if (json) {
+        std::printf("{\"tool\":\"poniaident\",\"version\":\"%s\",\"layout\":\"%s\",%s,\"declarations\":[", kVersion,
+                    poniaident::to_string(layout), extra_json.c_str());
+        for (std::size_t i = 0; i < declarations.size(); ++i) {
+            if (i) std::printf(",");
+            print_declaration_json(declarations[i]);
+        }
+        std::printf("]}\n");
+        return 0;
+    }
+    std::printf("%-8s %-10s %-24s %-14s %s\n", "CONF", "SOURCE", "SYSTEM", "CORE", "GAME / CANDIDATES");
+    for (const poniaident::Declaration& d : declarations) {
+        std::string tail = d.game;
+        if (tail.empty()) {
+            for (const std::string& core : d.candidates) tail += (tail.empty() ? "" : ",") + core;
+            if (d.ambiguous) tail += " (ambiguous)";
+        }
+        std::printf("%-8s %-10.10s %-24s %-14s %s\n", d.confidence.c_str(), d.source.c_str(), d.system.c_str(),
+                    d.core.empty() ? "-" : d.core.c_str(), tail.c_str());
+    }
+    std::printf("\n%zu declarations; %s\n", declarations.size(), extra_text.c_str());
+    return 0;
+}
+
+// L1: the platform of every archive under `target`, from file names only.
+int run_platform(const std::string& target, const std::string& index_path, const std::string& write_path, bool json) {
+    poniaident::PlatformIndex index;
+    std::string err;
+    const auto load_started = std::chrono::steady_clock::now();
+    if (!index.load_file(index_path, err)) {
+        std::fprintf(stderr, "cannot load platform index: %s\n", err.c_str());
+        return 1;
+    }
+    const double load_millis =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - load_started).count();
+    if (!write_path.empty() && !index.save_binary(write_path, err)) {
+        std::fprintf(stderr, "%s\n", err.c_str());
+        return 1;
+    }
+
+    namespace fs = std::filesystem;
+    std::vector<std::string> names;
+    std::error_code ec;
+    if (fs::is_directory(target, ec)) {
+        for (fs::recursive_directory_iterator it(target, fs::directory_options::skip_permission_denied, ec), end;
+             !ec && it != end; it.increment(ec)) {
+            std::error_code type_ec;
+            if (!it->is_regular_file(type_ec)) continue;
+            std::string ext = it->path().extension().string();
+            for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (ext == ".zip" || ext == ".7z") names.push_back(it->path().string());
+        }
+    } else {
+        names.push_back(target);
+    }
+
+    // Only the lookup is timed: the point of this layer is that it costs nothing per file.
+    std::vector<const poniaident::Platform*> answers;
+    answers.reserve(names.size());
+    const auto started = std::chrono::steady_clock::now();
+    for (const std::string& name : names) answers.push_back(&index.classify(name));
+    const double millis = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+
+    std::map<std::string, std::size_t> by_bucket;
+    for (const poniaident::Platform* answer : answers) ++by_bucket[answer->bucket];
+
+    if (json) {
+        std::printf("{\"tool\":\"poniaident\",\"version\":\"%s\",\"index_size\":%zu,\"load_ms\":%.3f,\"lookup_ms\":%.3f,\"archives\":[",
+                    kVersion, index.size(), load_millis, millis);
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            const poniaident::Platform& a = *answers[i];
+            std::printf("%s{\"romset\":\"%s\",\"platform\":\"%s\",\"bucket\":\"%s\",\"sourcefile\":\"%s\",\"coarse\":%s}",
+                        i ? "," : "", json_escape(poniaident::romset_name(names[i])).c_str(),
+                        json_escape(a.platform).c_str(), a.bucket.c_str(), json_escape(a.sourcefile).c_str(),
+                        a.coarse ? "true" : "false");
+        }
+        std::printf("],\"buckets\":{");
+        bool first = true;
+        for (const auto& item : by_bucket) {
+            std::printf("%s\"%s\":%zu", first ? "" : ",", item.first.c_str(), item.second);
+            first = false;
+        }
+        std::printf("}}\n");
+        return 0;
+    }
+
+    std::printf("%-28s %-10s %s\n", "ROMSET", "BUCKET", "PLATFORM");
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        const poniaident::Platform& a = *answers[i];
+        std::printf("%-28s %-10s %s%s\n", poniaident::romset_name(names[i]).c_str(), a.bucket.c_str(),
+                    a.platform.empty() ? "-" : a.platform.c_str(), a.coarse ? " (coarse)" : "");
+    }
+    std::printf("\n%zu archives looked up in %.3f ms; index of %zu romsets loaded in %.3f ms:", names.size(), millis,
+                index.size(), load_millis);
+    for (const auto& item : by_bucket) std::printf(" %s=%zu", item.first.c_str(), item.second);
+    std::printf("\n");
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -454,7 +619,8 @@ int main(int argc, char** argv) {
         std::printf("poniaident %s\n", kVersion);
         return 0;
     }
-    if (command != "scan" && command != "identify" && command != "pack" && command != "survey" && command != "plan") {
+    if (command != "scan" && command != "identify" && command != "pack" && command != "survey" && command != "plan" &&
+        command != "declare" && command != "platform") {
         std::fprintf(stderr, "unknown command: %s\n\n", command.c_str());
         print_usage();
         return 2;
@@ -462,6 +628,9 @@ int main(int argc, char** argv) {
 
     std::string target;
     std::string system;
+    std::string index_path;
+    std::string write_index_path;
+    std::string table_path;
     std::vector<std::string> dat_paths;
     std::vector<std::string> pack_paths;
     bool json = false;
@@ -485,6 +654,24 @@ int main(int argc, char** argv) {
                 return 2;
             }
             pack_paths.push_back(argv[++i]);
+        } else if (arg == "--index") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "--index needs a file\n");
+                return 2;
+            }
+            index_path = argv[++i];
+        } else if (arg == "--write-index") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "--write-index needs a file\n");
+                return 2;
+            }
+            write_index_path = argv[++i];
+        } else if (arg == "--table") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "--table needs a file\n");
+                return 2;
+            }
+            table_path = argv[++i];
         } else if (arg == "--target") {
             if (i + 1 >= argc) {
                 std::fprintf(stderr, "--target needs a name\n");
@@ -531,6 +718,25 @@ int main(int argc, char** argv) {
             return 2;
         }
         return run_survey(target, json);
+    }
+
+    if (command == "declare" || command == "platform") {
+        if (target.empty()) {
+            std::fprintf(stderr, "%s needs a folder\n", command.c_str());
+            return 2;
+        }
+        if (command == "declare") {
+            if (table_path.empty()) table_path = find_default_file(argv[0], "emuelec_systems.tsv");
+            return run_declare(target, table_path, json);
+        }
+        if (index_path.empty()) index_path = find_default_file(argv[0], "romset_to_sourcefile.pidx");
+        if (index_path.empty()) index_path = find_default_file(argv[0], "romset_to_sourcefile.pidx");
+        if (index_path.empty()) index_path = find_default_file(argv[0], "romset_to_sourcefile.tsv");
+        if (index_path.empty()) {
+            std::fprintf(stderr, "no platform index found next to the program; give --index <file>\n");
+            return 2;
+        }
+        return run_platform(target, index_path, write_index_path, json);
     }
 
     if (command == "pack") {

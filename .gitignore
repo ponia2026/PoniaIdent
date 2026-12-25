@@ -21,3 +21,6 @@ Thumbs.db
 # MANIFEST.json stays tracked on purpose: it pins the inputs, sizes and hashes of what was built.
 dat/*
 !dat/MANIFEST.json
+# The L1 index holds only romset -> driver file facts, so it is tracked.
+!dat/index/
+!dat/index/*.tsv

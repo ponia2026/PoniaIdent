@@ -21,6 +21,8 @@ add_library(poniaident STATIC
   src/engine/messages.cpp
   src/engine/layout.cpp
   src/engine/collection.cpp
+  src/engine/platform.cpp
+  src/engine/declaration.cpp
 )
 target_include_directories(poniaident
   PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/include
@@ -66,4 +68,10 @@ if(PONIAIDENT_BUILD_TESTS AND PONIAIDENT_BUILD_CLI)
   add_executable(collection_test tests/collection_test.cpp)
   target_link_libraries(collection_test PRIVATE poniaident)
   add_test(NAME collection COMMAND collection_test)
+  add_executable(platform_test tests/platform_test.cpp)
+  target_link_libraries(platform_test PRIVATE poniaident)
+  add_test(NAME platform COMMAND platform_test)
+  add_executable(declaration_test tests/declaration_test.cpp)
+  target_link_libraries(declaration_test PRIVATE poniaident)
+  add_test(NAME declaration COMMAND declaration_test)
 endif()
