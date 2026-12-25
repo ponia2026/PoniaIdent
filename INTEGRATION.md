@@ -1,6 +1,6 @@
 # Integrating PoniaIdent (for PoniaEmu and other front ends)
 
-What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc2.
+What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc3.
 Data provenance and licensing for the files you ship are in [`Migration.md`](Migration.md).
 
 ## Four layers, and which ones a front end uses
@@ -8,7 +8,7 @@ Data provenance and licensing for the files you ship are in [`Migration.md`](Mig
 | Layer | Question | Reads | Cost (about 3,000 archives) | Who uses it |
 |---|---|---|---|---|
 | **L0** front end declaration | which core does the front end itself name? | `metadata.pegasus.txt`, `gamelist.xml`, folder names | under 100 ms | PoniaEmu, PoniaMDM |
-| **L1** platform attribution | which hardware platform is this romset, and which cores to try? | the archive **file name** only | a few ms, index loads in about 3 ms | PoniaEmu, PoniaMDM |
+| **L1** platform attribution | which hardware platform is this romset, and which cores to try? | the archive **file name** only | a few ms, index loads in about 5 ms | PoniaEmu, PoniaMDM |
 | **L2** dat check | does the content match what a core expects? | every zip's directory (names, sizes, crc32) against a dat | seconds, plus a 15 MB answer pack | PoniaMDM (desktop) |
 | **L3** real run | does the core actually load it? | a core and the rom | minutes to hours | PoniaMDM (desktop) |
 

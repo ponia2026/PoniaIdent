@@ -1,12 +1,12 @@
 # Changelog
 
-## 1.0.0-rc2
+## 1.0.0-rc3
 
 - Four layers: L0 (front end declaration), L1 (platform from the file name), L2 (dat check of the content), L3 (a real
   run, not in the engine). Front ends such as PoniaEmu use L0 and L1 only; `INTEGRATION.md` is rewritten around that.
 - L1, `poniaident/platform.h` and `platform <folder>`: romset name -> MAME driver file -> bucket, hardware family and an
   ordered list of cores to try, without opening any archive. The index (`dat/index/romset_to_sourcefile.tsv`, 50,368
-  romsets from MAME 0.289) converts to a 0.96 MB binary `.pidx` that loads in about 3 ms (`--write-index`). Damaged,
+  romsets from MAME 0.289) converts to a 0.96 MB binary `.pidx` that loads in about 5 ms (`--write-index`). Damaged,
   foreign or unsorted files are refused; MAME device definitions get their own `device` bucket.
 - L0, `poniaident/declaration.h` and `declare <root>`: Pegasus launch lines and per-game `<core>` in `gamelist.xml`
   (high confidence), and for an EmuELEC drive a release fingerprint over the folder names (v3.9 to v4.8, medium; low
@@ -14,6 +14,10 @@
   walks are reported, not dropped.
 - A Pegasus `launch` naming `mame2003`, `mame2015` or `mame2016` keeps that core instead of being read as full MAME.
 - `Migration.md`: provenance and licensing of the shipped data files.
+- Mapping a driver file to its hardware family is a hash lookup instead of a linear search.
+
+## 1.0.0-rc2
+
 - Full MAME (`mamearcade`) is kept out of the core options unless `set_use_full_mame(true)` / `--full-mame` is given;
   a set only it verifies is answered with `fbneo` as a blind first try (message `full_mame_off`). The default core for
   `mame` is `mame2003_plus`, 32-bit Android is treated like 32-bit Linux, and a light core wins a tie against full MAME.
