@@ -39,6 +39,22 @@ Rules for the ingest side:
   any more; that is what makes "withdrawal stops future aggregation" true without R2.
 - **Quarantined rows are exported** with `state: "quarantine"`; the aggregation never counts them.
 
+## Day index: `GET /v1/export/index`
+
+Same token. `{"keep_days": 90, "last_export_day": "YYYY-MM-DD", "days": [{"day": "YYYY-MM-DD", "reports": N, ...}]}`:
+every day the ingest side still holds. The puller fetches exactly these days, so a day held past the
+usual window because it was never pulled is pulled too (the ingest side keeps unpulled days until
+they are exported). Without an index, the puller asks for every day of its range.
+
+## What the puller accepts
+
+`l3_pull.py` brings every line to `l3-export-v1.json` before storing it (`normalize_export_line` in
+`prototype/tools/l3_contract.py`), so the ingest side may serve its stored rows as they are: `null`
+for an absent field, `device_json` as a string, `received_at` with milliseconds, no `export` marker.
+One thing cannot be guessed: **a line without `consent_commercial` is taken as not consenting** and
+stays out of the commercial data line. Until the ingest side stores box 2, the commercial results
+stay empty.
+
 ## Withdrawal list: `GET /v1/revoked`
 
 Raw reports older than 90 days exist only in the private archive, so a withdrawal has to reach it
