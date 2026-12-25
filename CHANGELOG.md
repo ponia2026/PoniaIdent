@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc7
+
+- Linux packages: `poniaident-<version>-linux-x86_64.tar.gz` and `poniaident-<version>-linux-arm64.tar.gz`, fully
+  static executables built and tested by CI, next to the Windows package on every release.
+- Every package (Windows too) now carries the data files that may be shipped: the L1 index as
+  `romset_to_sourcefile.pidx` with its dependency table, `emuelec_systems.tsv` and `l3_results.tsv`. The program finds
+  them next to itself, so `platform`, `declare` and `resolve --max-layer 1` work as unpacked.
 
 - L3 is real runs this project makes and publishes itself, no longer data uploaded by users. The results are a
   tracked data file, `dat/l3/l3_results.tsv` (`romset hash_algo hash core ok fails target core_build last_run

@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial
-# Builds and tests the engine and the command line tool on Linux and Windows. A version tag also
-# attaches the Windows executable to the GitHub release of that tag.
+# Builds and tests the engine and the command line tool on Linux (x86_64 and arm64) and Windows. A
+# version tag also attaches the packaged executables to the GitHub release of that tag.
+#
+# Every package holds the executable, the license files and the data files that may be shipped
+# (Migration.md): the L1 index as .pidx (with its dependency table), the EmuELEC system table and
+# the L3 results. The program finds them next to itself. The L2 answer pack is released on its own.
 name: build
 
 on:
@@ -15,18 +19,47 @@ permissions:
 
 jobs:
   linux:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Configure
-        run: cmake -S prototype -B build -DCMAKE_BUILD_TYPE=Release
+        # Fully static: the executable runs on any Linux of its architecture, whatever its libraries.
+        run: cmake -S prototype -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXE_LINKER_FLAGS=-static
       - name: Build
         run: cmake --build build -j 4
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Package
+        run: |
+          file build/poniaident
+          version=$(build/poniaident --version | cut -d' ' -f2)
+          dir="poniaident-$version-linux-${{ matrix.arch }}"
+          mkdir -p "$dir"
+          cp build/poniaident "$dir/"
+          build/poniaident platform dat --index dat/index/romset_to_sourcefile.tsv \
+            --write-index "$dir/romset_to_sourcefile.pidx" > /dev/null
+          cp prototype/data/emuelec_systems.tsv dat/l3/l3_results.tsv "$dir/"
+          cp LICENSE LICENSING.md NOTICE.md INTEGRATION.md Migration.md "$dir/"
+          cp -r licenses "$dir/licenses"
+          # The packaged program must find its data next to itself.
+          "$dir/poniaident" platform prototype/tests --json | grep -q '"index_size":[1-9]'
+          tar -czf "$dir.tar.gz" "$dir"
+          echo "PACKAGE=$dir.tar.gz" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: poniaident-linux-${{ matrix.arch }}
+          path: ${{ env.PACKAGE }}
 
   windows:
     runs-on: windows-latest
@@ -49,8 +82,14 @@ jobs:
           $dir = "poniaident-$version-windows-x64"
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           Copy-Item build/Release/poniaident.exe $dir/
+          & build/Release/poniaident.exe platform dat --index dat/index/romset_to_sourcefile.tsv `
+            --write-index "$dir/romset_to_sourcefile.pidx" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "cannot write the L1 index" }
+          Copy-Item prototype/data/emuelec_systems.tsv, dat/l3/l3_results.tsv $dir/
           Copy-Item LICENSE, LICENSING.md, NOTICE.md, INTEGRATION.md, Migration.md $dir/
           Copy-Item -Recurse licenses $dir/licenses
+          $check = & "$dir/poniaident.exe" platform prototype/tests --json | Out-String
+          if ($check -notmatch '"index_size":[1-9]') { throw "the packaged program does not find its index" }
           Compress-Archive -Path $dir -DestinationPath "$dir.zip"
           "PACKAGE=$dir.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - uses: actions/upload-artifact@v4
@@ -67,12 +106,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: poniaident-windows-x64
+          pattern: poniaident-*
+          merge-multiple: true
       - name: Attach to the release of this tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          ls -l poniaident-*
           gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease \
               --title "PoniaIdent ${GITHUB_REF_NAME#v}" --notes "See CHANGELOG.md."
-          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --clobber poniaident-*-windows-x64.zip
+          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --clobber \
+            poniaident-*-windows-x64.zip poniaident-*-linux-x86_64.tar.gz poniaident-*-linux-arm64.tar.gz

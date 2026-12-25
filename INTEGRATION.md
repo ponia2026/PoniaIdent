@@ -1,6 +1,6 @@
 # Integrating PoniaIdent (for PoniaEmu and other front ends)
 
-What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc6.
+What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc7.
 Data provenance and licensing for the files you ship are in [`Migration.md`](Migration.md).
 
 ## Four layers, and which ones a front end uses
@@ -110,10 +110,21 @@ engine must run with the UTF-8 code page: embed a manifest with `<activeCodePage
 folders such as `街機` or file names such as `快打旋風.zip` are not found. `tests/unicode_path_test.cpp` and
 `tests/cli_unicode_check.py` check this on every build.
 
-**Windows.** CI builds `poniaident.exe` (x64, static runtime, so no Visual C++ redistributable is needed) on every push
-and attaches `poniaident-<version>-windows-x64.zip` to the GitHub release of each version tag. A desktop app such as
-PoniaMDM calls it as a separate process: pass arguments as Unicode (Python's `subprocess` does), read standard output
-as UTF-8 bytes, and set `PONIA_DAT_DIR` to the folder that holds the data files.
+**Ready-made executables.** CI builds and tests the command line tool on every push and attaches three packages to the
+GitHub release of each version tag:
+
+| Package | What runs it |
+|---|---|
+| `poniaident-<version>-windows-x64.zip` | Windows 10 1903 or later, x64; static runtime, no Visual C++ redistributable needed |
+| `poniaident-<version>-linux-x86_64.tar.gz` | any x86_64 Linux; fully static, no library needed |
+| `poniaident-<version>-linux-arm64.tar.gz` | any 64-bit ARM Linux (Armbian boxes, Raspberry Pi OS 64-bit); fully static |
+
+Each holds the executable, the license files and the data files that may be shipped: the L1 index
+`romset_to_sourcefile.pidx` (with its dependency table), `emuelec_systems.tsv` and the L3 results `l3_results.tsv`. The
+program finds them next to itself, so `platform`, `declare` and `resolve --max-layer 1` work as unpacked; L2 also needs
+the answer pack, released on its own. A desktop app such as PoniaMDM calls the tool as a separate process: pass
+arguments as Unicode (Python's `subprocess` does), read standard output as UTF-8 bytes, and set `PONIA_DAT_DIR` to the
+folder that holds the data files when they are not next to the program.
 
 ## L1: platform from the file name
 
