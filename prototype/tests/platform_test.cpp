@@ -43,12 +43,13 @@ int main() {
         "ddp3\tigs/pgm.cpp\n"
         "orleg2\tigs/pgm2.cpp\n"
         "pacman\tpacman/pacman.cpp\n"
+        "batmanfr\tsega/stv.cpp\n"
         "oddgame\tmisc/odd.cpp\n"
         "z80\tdevices/cpu/z80/z80.cpp\n"
         "kof98\tsomething/else.cpp\n"
         "no_tab_line\n");
-    check(added == 12, "load_text counts new entries only");
-    check(index.size() == 12, "duplicate romset keeps the first entry");
+    check(added == 13, "load_text counts new entries only");
+    check(index.size() == 13, "duplicate romset keeps the first entry");
     check(!index.add("kof98", "x/y.cpp"), "add refuses a romset already present");
     check(!index.add("", "x/y.cpp"), "add refuses an empty name");
 
@@ -74,11 +75,19 @@ int main() {
     check(index.classify("1944").system == "cps2", "system uses the hardware family name");
     check(index.classify("kof98").system == "neogeo", "neogeo family");
     check(index.classify("pacman").system == "pacman", "family falls back to the driver stem");
-    const std::vector<std::string> fb_first = {"fbneo", "mame2003_plus", "mame2010"};
-    check(index.classify("1944").cores == fb_first, "cps2 tries fbneo first");
-    check(index.classify("pacman").cores == fb_first, "plain arcade uses the general order");
-    check(index.classify("jojo").cores == std::vector<std::string>({"fbneo", "mame2010"}), "cps3 skips mame2003_plus");
-    check(index.classify("orleg2").cores == std::vector<std::string>({"mamearcade"}), "pgm2 needs full MAME");
+    using Cores = std::vector<std::string>;
+    check(index.classify("1944").cores == Cores({"fbneo", "mame2003_plus", "mame2010", "mamearcade"}),
+          "cps2 tries fbneo first and keeps full MAME last");
+    check(index.classify("kof98").cores == index.classify("1944").cores, "neogeo shares the fbneo first order");
+    check(index.classify("pacman").cores == Cores({"mamearcade", "fbneo", "mame2003_plus", "mame2010"}),
+          "plain arcade starts with full MAME");
+    check(!index.classify("pacman").core_rule, "the general order is not a driver rule");
+    check(index.classify("jojo").cores == Cores({"fbneo", "mame2010", "mamearcade"}), "cps3 skips mame2003_plus");
+    check(index.classify("orleg2").cores == Cores({"mamearcade"}), "pgm2 needs full MAME");
+    check(index.classify("batmanfr").cores == Cores({"mame2003_plus", "mamearcade", "fbneo", "mame2010"}),
+          "ST-V starts with the year-versioned MAME core");
+    check(index.classify("batmanfr").core_rule && index.classify("batmanfr").bucket == "arcade",
+          "ST-V order comes from a driver rule");
     check(index.classify("nosuchgame").cores.empty(), "unknown has no core");
 
     const Platform missing = index.classify("nosuchgame.zip");
@@ -94,7 +103,7 @@ int main() {
     check(packed.load_binary_memory(blob.data(), blob.size(), error), "binary loads");
     check(packed.size() == index.size(), "binary keeps every romset");
     for (const char* name : {"sf2ce", "sf2ceb", "ddtod", "1944", "jojo", "kof98", "kof97cd", "ddp3", "orleg2", "pacman",
-                             "oddgame", "z80", "nosuchgame", "", "SF2CE.ZIP", "C:\\r\\KOF98.7z"}) {
+                             "batmanfr", "oddgame", "z80", "nosuchgame", "", "SF2CE.ZIP", "C:\\r\\KOF98.7z"}) {
         const Platform& want = index.classify(name);
         const Platform& got = packed.classify(name);
         check(want.known == got.known && want.bucket == got.bucket && want.platform == got.platform &&

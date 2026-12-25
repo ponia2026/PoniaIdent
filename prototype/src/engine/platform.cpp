@@ -45,17 +45,37 @@ std::string bucket_for(const std::string& stem) {
     return "arcade";
 }
 
-// Which cores to try for a bucket, best first. FBNeo leads wherever it emulates the hardware
-// well; the year-versioned MAME cores follow because they cover most of the same boards with
-// older romsets. Hardware only the current MAME emulates goes to the full core alone. These
-// are platform rules, not checks: L2 (a dat match) is what verifies a romset for a core.
-std::vector<std::string> cores_for(const std::string& bucket) {
-    if (bucket == "cps1" || bucket == "cps2" || bucket == "neogeo" || bucket == "pgm" || bucket == "arcade") {
-        return {"fbneo", "mame2003_plus", "mame2010"};
-    }
-    if (bucket == "cps3") return {"fbneo", "mame2010"};
+// A driver whose best core order is known from real runs, not from its bucket. Full MAME
+// rarely starts the romsets of these boards that the year-versioned MAME core runs.
+struct DriverRule {
+    const char* stem;  // driver file stem, as in sega/stv.cpp -> stv
+    const char* cores[4];
+};
+
+const DriverRule kDriverRules[] = {
+    {"stv", {"mame2003_plus", "mamearcade", "fbneo", "mame2010"}},
+};
+
+// Which cores to try for a bucket, best first. FBNeo leads on the boards it was written for
+// (the Capcom, SNK and IGS buckets); every other arcade board starts with the full MAME core,
+// which knows the most hardware, and then the lighter cores. Full MAME is always listed here;
+// a front end on a 32-bit target drops it. Hardware only the current MAME emulates goes to the
+// full core alone. These are platform rules, not checks: L2 (a dat match) is what verifies a
+// romset for a core. `rule` is set when a driver rule decided the order.
+std::vector<std::string> cores_for(const std::string& bucket, const std::string& stem, bool& rule) {
+    rule = false;
+    if (bucket == "device" || bucket == "unknown") return {};  // nothing to run
     if (bucket == "pgm2") return {"mamearcade"};
-    return {};  // device, unknown: nothing to run
+    if (bucket == "cps3") return {"fbneo", "mame2010", "mamearcade"};
+    if (bucket == "arcade") {
+        for (const DriverRule& entry : kDriverRules) {
+            if (stem != entry.stem) continue;
+            rule = true;
+            return {entry.cores[0], entry.cores[1], entry.cores[2], entry.cores[3]};
+        }
+        return {"mamearcade", "fbneo", "mame2003_plus", "mame2010"};
+    }
+    return {"fbneo", "mame2003_plus", "mame2010", "mamearcade"};  // cps1, cps2, neogeo, pgm
 }
 
 }  // namespace
@@ -92,7 +112,7 @@ Platform platform_from_sourcefile(const std::string& sourcefile) {
     const bool device = folder == "devices" || starts_with(folder, "devices/");
     result.bucket = device ? "device" : bucket_for(stem);
     result.system = system_from_driver(sourcefile);
-    result.cores = cores_for(result.bucket);
+    result.cores = cores_for(result.bucket, stem, result.core_rule);
     result.coarse = device || folder == "misc";
     return result;
 }

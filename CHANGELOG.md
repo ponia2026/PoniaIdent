@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- `resolve_core` (`poniaident/resolve.h`) and `poniaident resolve`: one answer to "which core runs this ROM" from L0
+  to L3, each later layer outweighing the earlier ones, with a confidence, the layer that decided and the answer at
+  every depth. The front end chooses how deep to go (`max_layer`). A game-level declaration is only replaced by a
+  failure of that content; a collection default by any layer with evidence. L2 does not reorder the cores (a dat
+  match says the files are right, not that the core starts them); it raises the confidence and breaks ties.
+- L1 core order: full MAME (`mamearcade`) is listed for every board on 64-bit builds and goes first on most arcade
+  boards; FBNeo stays first for cps1/cps2/cps3/neogeo/pgm. Driver rules (`Platform::core_rule`) give a board its own
+  order where real runs show it: Sega ST-V starts with `mame2003_plus`.
+- L3 moves a core real runs prove (`high`) to the front, not only failing cores to the back (note `l3_proven_on_core`).
+
 ## 1.0.0-rc5
 
 - L1 dependencies: `PlatformIndex::dependencies(name)` names the other romsets a romset needs to start (parent,

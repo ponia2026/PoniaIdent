@@ -180,6 +180,39 @@ int main() {
               "applying twice changes nothing the second time");
     }
 
+    // A core real runs prove goes first even when no core fails; the others keep their order.
+    {
+        L3Results proven;
+        proven.load_text(std::string(kHeader) +
+                         "stv1\th1\t" + set_algo + "\tmame2003_plus\tx\thigh\t5\t5\t1.0\ta\tb\tc\n");
+        Identification run;
+        run.candidates.push_back(certain_set("stv1", "h1"));
+        run.core_choice.core = "mamearcade";
+        run.core_choice.options = {option("mamearcade"), option("fbneo"), option("mame2003_plus")};
+        apply_l3(run, proven);
+        const std::vector<CoreOption>& p = run.core_choice.options;
+        check(p[0].core == "mame2003_plus" && p[0].l3_verdict == "high", "a proven core goes first");
+        check(p[1].core == "mamearcade" && p[2].core == "fbneo", "the other cores keep their order");
+        check(run.core_choice.core == "mame2003_plus", "the choice follows the proven core");
+        std::size_t proven_notes = 0;
+        for (const Message& note : run.core_choice.notes) proven_notes += note.code == "l3_proven_on_core";
+        check(proven_notes == 1, "the move is explained");
+        apply_l3(run, proven);
+        proven_notes = 0;
+        for (const Message& note : run.core_choice.notes) proven_notes += note.code == "l3_proven_on_core";
+        check(proven_notes == 1 && run.core_choice.options[0].core == "mame2003_plus",
+              "applying twice changes nothing the second time");
+
+        // A proven core that is already first changes nothing.
+        Identification already;
+        already.candidates.push_back(certain_set("stv1", "h1"));
+        already.core_choice.core = "mame2003_plus";
+        already.core_choice.options = {option("mame2003_plus"), option("fbneo")};
+        apply_l3(already, proven);
+        check(already.core_choice.options[0].core == "mame2003_plus" && already.core_choice.notes.empty(),
+              "a proven core that is already first adds no note");
+    }
+
     // An L2 answer whose first core is reported to fail: it moves behind the one that runs.
     Identification answer;
     answer.path = "/roms/Street Fighter II.zip";

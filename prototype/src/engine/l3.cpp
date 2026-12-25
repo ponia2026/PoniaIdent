@@ -357,6 +357,7 @@ void apply_l3(Identification& result, const L3Results& results) {
     if (key.hash.empty()) return;
 
     bool any_fail = false;
+    bool any_high = false;
     bool any_other = false;
     for (CoreOption& option : choice.options) {
         L3Verdict verdict;
@@ -371,21 +372,35 @@ void apply_l3(Identification& result, const L3Results& results) {
         option.l3_installs = verdict.installs;
         option.l3_scope = verdict.scope;
         if (verdict.verdict == "fails") any_fail = true;
+        else if (verdict.verdict == "high") any_high = true;
         else any_other = true;
     }
-    if (!any_fail || !any_other) return;  // nothing to move, or nowhere to move it
+    // Something to move only when a core is proven (it goes first) or a core fails and another
+    // one is left to take its place (it goes last).
+    if (!any_high && !(any_fail && (any_other || any_high))) return;
 
+    // Proven first, then everything real runs said nothing against, then what fails. The sort is
+    // stable, so cores within a group keep the order L2 gave them.
+    auto tier = [](const CoreOption& option) {
+        if (option.l3_verdict == "high") return 0;
+        return option.l3_verdict == "fails" ? 2 : 1;
+    };
     const std::string first = choice.options.front().core;
-    std::stable_partition(choice.options.begin(), choice.options.end(),
-                          [](const CoreOption& option) { return option.l3_verdict != "fails"; });
-    for (const CoreOption& option : choice.options) {
-        if (option.l3_verdict != "fails") continue;
-        const Message note = make_message(option.l3_scope == "rollup" ? "l3_fails_on_core_rollup" : "l3_fails_on_core",
-                                          {option.core, std::to_string(option.l3_users)});
+    std::stable_sort(choice.options.begin(), choice.options.end(),
+                     [&tier](const CoreOption& a, const CoreOption& b) { return tier(a) < tier(b); });
+    auto add_note = [&choice](const Message& note) {
         const bool already = std::any_of(choice.notes.begin(), choice.notes.end(), [&note](const Message& m) {
             return m.code == note.code && m.args == note.args;
         });
         if (!already) choice.notes.push_back(note);
+    };
+    for (const CoreOption& option : choice.options) {
+        if (option.l3_verdict == "fails") {
+            add_note(make_message(option.l3_scope == "rollup" ? "l3_fails_on_core_rollup" : "l3_fails_on_core",
+                                  {option.core, std::to_string(option.l3_users)}));
+        } else if (option.l3_verdict == "high" && option.core != first) {
+            add_note(make_message("l3_proven_on_core", {option.core, std::to_string(option.l3_users)}));
+        }
     }
     choice.note = render_english(choice.notes);
     if (choice.options.front().core != first && !choice.core.empty()) {

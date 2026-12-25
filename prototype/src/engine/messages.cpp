@@ -47,6 +47,18 @@ const Template kTemplates[] = {
     {"l3_fails_on_core_rollup",
      "real runs report that an older version of this set does not start on {0} ({1} users); it is tried after "
      "the others"},
+    {"l3_proven_on_core", "real runs report that this content starts on {0} ({1} users); it is tried first"},
+
+    // Why this core, from every layer together (Resolution::reason)
+    {"resolve_proven", "real runs report that this content starts on {0} ({1} users)"},
+    {"resolve_pinned", "the front end names {0} for this game itself"},
+    {"resolve_verified", "the {0} dat accounts for the archive completely"},
+    {"resolve_rule", "{0} is the first core for the {1} board"},
+    {"resolve_declared", "the front end declares {0} for this collection"},
+    {"resolve_default", "{0} is the first core of the general {1} order"},
+    {"resolve_none", "nothing vouches for any core; a blind try"},
+    {"resolve_replaces_declared", "{0} replaces the declared core {1}; decided by {2}"},
+    {"resolve_core_unavailable", "the declared core {0} does not run on this build"},
 
     // Why this candidate (Candidate::reason)
     {"matched_dat_no_driver", "matched the {0} dat; no loaded dat knows this driver"},

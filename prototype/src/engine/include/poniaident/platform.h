@@ -31,6 +31,8 @@ struct Platform {
     // Ids are the engine's (fbneo, mame2003_plus, mame2010, mamearcade); a front end drops the
     // ones it does not have. Empty for "device" and "unknown".
     std::vector<std::string> cores;
+    // The order above comes from a rule for this driver, not from the bucket's general order.
+    bool core_rule = false;
     // `platform` says little about the hardware: a catch-all driver folder (misc) or a device.
     bool coarse = false;
 };

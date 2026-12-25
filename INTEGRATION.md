@@ -18,6 +18,58 @@ minute per scan; L0 and L1 read only names. The price is that PoniaEmu does not 
 right name but wrong files is only caught when the core refuses it. L2 and L3 belong to the desktop tool, which writes
 its findings back into the front end's metadata.
 
+## One answer: `resolve_core` (L0 to L3)
+
+The layers are not separate opinions for the front end to weigh: PoniaIdent combines them. Give `resolve_core` what
+the layers you can afford produced, say how deep it may go (`max_layer`), and it answers with one core, how sure it is
+and which layer decided. L0, L1 and L3 decide the order, each later one outweighing the earlier ones; L2 stands
+beside them (it says whether the files are right, not whether a core starts them):
+
+```cpp
+#include <poniaident/resolve.h>
+
+poniaident::ResolveInput in;
+in.path = "/storage/roms/MAME ACT/batmanfr.zip";
+in.target = poniaident::Target::AndroidV8a;
+in.max_layer = poniaident::Layer::L1;        // PoniaEmu: L0 + L1
+in.allow_full_mame = true;                   // the build ships mamearcade (never on 32-bit targets)
+in.declaration = &declaration;               // L0: this game's Declaration, or nullptr
+in.platform = &index.classify(in.path);      // L1
+// in.identification = &identification;      // L2: Identifier::identify(), desktop tools
+// in.l3 = &results;                         // L3: published results (without L2, the rollup by romset name)
+const poniaident::Resolution r = poniaident::resolve_core(in);
+// r.core        "mame2003_plus"
+// r.confidence  high | medium | low | none
+// r.decided_by  Layer::L1 (the last layer that changed the first core)
+// r.options     every core, best first, each with what each layer said about it: launch them in this order
+// r.layers[k]   the answer had the front end stopped at layer k ("L0 said mamearcade, L1 changed it")
+// r.reason_msg / r.notes   translatable messages ("mame2003_plus replaces the declared core mamearcade; decided by L1")
+```
+
+How the layers weigh (`resolve.h` has the numbers):
+
+| Layer | Evidence | Can replace |
+|---|---|---|
+| L0 | a game-level launch / `<core>` (pinned) | only a failure of this content on that core (L3) |
+| L0 | the collection's launch, EmuELEC candidates | it is a default: any later layer with evidence |
+| L1 | a driver rule (known from real runs: ST-V starts on `mame2003_plus`, not on full MAME) | a collection default; only L3 moves it |
+| L1 | the general order for the bucket | nothing: it only breaks ties |
+| L2 | the core's dat accounts for the archive (or partly) | nothing. It is shown on every core, raises the confidence of the first one, and decides only between cores that are otherwise level |
+| L3 | real runs: high goes first, fails goes last | everything, a pinned choice included (an older version of the set failing does not unpin) |
+
+Why L2 does not reorder: cores start romsets their own dat does not describe (translations and hacks: the core only
+needs the file names, a changed file is a warning) and fail on boards their dat lists in full (ST-V matches the full
+MAME dat completely and does not start on it). L2's own job is the content: what is missing, which set an archive
+really holds, the L3 key.
+
+Against 225 playable games of a Pegasus arcade collection, the first core was right for 185 with L0 alone and 209
+with L0 + L1 (a suggestion that was tried and failed: 38 and 13 games); L0 to L2 gives the same order, and its
+confidence separates them: 152 of 157 `high` answers were right, 29 of 35 `medium`. The remaining failures are
+single games of drivers full MAME does not start; that is what L3 is for.
+
+The command line does the same: `poniaident resolve <folder|archive> --pegasus-root <root> --max-layer 1 --json`.
+Without `--target` it answers for a 64-bit build; `--no-full-mame` when the build does not ship full MAME.
+
 ## Boundaries (please keep them)
 
 - **License.** The engine and CLI are `AGPL-3.0-or-later OR LicenseRef-Ponia-Commercial`. PoniaEmu is GPL-3.0, and GPLv3 and
@@ -80,7 +132,8 @@ const poniaident::Platform& p = index.classify("/storage/roms/arcade/sf2ce.zip")
 // p.bucket     cps1 | cps2 | cps3 | neogeo | pgm | pgm2 | arcade | device | unknown
 // p.system     hardware family in the L2 vocabulary ("cps1", "sega-system16"; the driver stem otherwise)
 // p.platform   driver folder and file ("capcom/cps1"); p.coarse = the driver says little (misc, devices)
-// p.cores      cores to try, best first: e.g. {"fbneo", "mame2003_plus", "mame2010"}
+// p.cores      cores to try, best first: {"mamearcade", "fbneo", "mame2003_plus", "mame2010"} for most boards,
+//              FBNeo first for cps1/cps2/neogeo/pgm, a driver rule where one exists (p.core_rule)
 
 for (const poniaident::Dependency& d : index.dependencies("/storage/roms/MAME SPO/primglex.zip")) {
     // d.name "namcoc76", d.kind "device": find namcoc76.zip / .7z before launching (see below)
