@@ -30,7 +30,7 @@
 
 namespace {
 
-constexpr const char* kVersion = "1.0.0-rc4";
+constexpr const char* kVersion = "1.0.0-rc5";
 
 void print_usage() {
     std::printf(

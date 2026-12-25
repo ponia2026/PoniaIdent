@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc5
 
 - L1 dependencies: `PlatformIndex::dependencies(name)` names the other romsets a romset needs to start (parent,
   bios, device: `primglex` -> `namcoc76`, `mslug` -> `neogeo`), from the name alone, so a front end can find a set kept
