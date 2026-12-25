@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc4
 
 - L2 answers name their content: `crc_set_hash` on every candidate (the set as its dat defines it) and `archive_hash`
   on every archive (what the zip holds, without folders, empty files and text side files), each with its algorithm

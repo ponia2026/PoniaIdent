@@ -1,6 +1,6 @@
 # Integrating PoniaIdent (for PoniaEmu and other front ends)
 
-What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc3.
+What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc4.
 Data provenance and licensing for the files you ship are in [`Migration.md`](Migration.md).
 
 ## Four layers, and which ones a front end uses
