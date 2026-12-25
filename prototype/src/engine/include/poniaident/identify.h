@@ -21,7 +21,8 @@ struct PackSource;  // pack.h
 using RomLookup = std::function<bool(const std::string& provider_set, const RomDef& rom,
                                      std::string& from)>;
 
-// L1 + L2 of the public API: identification of one archive, and a folder scan.
+// L2 of the public API (the dat check of an archive's content): identification of one archive,
+// and a folder scan. Published L3 results, when loaded, reorder the cores it offers.
 // The engine has no Qt and no UI dependency, so the same library builds into the free
 // application and into a commercial integration.
 class Identifier {
@@ -45,6 +46,12 @@ public:
     // The same for a pack that is already in memory, such as one embedded in the program as a
     // resource. The buffer is only read during the call; nothing keeps a pointer into it.
     bool load_pack_memory(const void* buffer, std::size_t length, std::string& err);
+
+    // Loads published L3 results (l3_results.tsv, decompressed; see l3.h). Every answer then
+    // carries what real runs reported for its content on each offered core, and a core the
+    // content is reported to fail on is tried after the others. May be called more than once:
+    // the files add up. Returns false and fills err when the file holds no result.
+    bool load_l3(const std::string& path, std::string& err);
 
     // Number of sets described by all loaded dats together.
     std::size_t set_count() const;

@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ponia2026/PoniaIdent/schema/l3-report-v1.json",
+  "title": "PoniaIdent L3 report batch, version 1",
+  "description": "One batch of real-run results sent by a sampler (PoniaMDM, the CLI, or another app). Field list is a whitelist: anything not named here is refused, so no path, machine name or account can slip in. The client contract is docs/19; where this file and docs/19 disagree, this file is what the server enforces and docs/19 must be fixed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "batch_id", "user_id", "install_id", "client", "consent", "reports"],
+  "properties": {
+    "schema": { "const": "poniaident.l3/1" },
+    "batch_id": {
+      "$ref": "#/$defs/uuid",
+      "description": "New per batch; reuse the same one when resending an identical batch."
+    },
+    "user_id": {
+      "type": "string",
+      "pattern": "^u_[0-9A-HJKMNP-TV-Z]{26}$",
+      "description": "Pseudonymous person id: 'u_' plus 26 Crockford Base32 characters (128 random bits). Shared by every Ponia product on the same machine so 'people' is counted as people, not as app installs. Pure random: never derived from hardware, time or account. Used only for de-duplication, quota and withdrawal."
+    },
+    "install_id": {
+      "$ref": "#/$defs/uuid",
+      "description": "Random per installation, resettable by the user. Used only to count distinct installs, to bound one machine's quota and to withdraw."
+    },
+    "client": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app", "platform"],
+      "properties": {
+        "app": { "$ref": "#/$defs/app" },
+        "platform": { "enum": ["windows", "linux", "macos", "android"] },
+        "locale": { "type": "string", "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$" }
+      }
+    },
+    "consent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["upload", "device", "commercial"],
+      "properties": {
+        "upload": {
+          "const": true,
+          "description": "Box 1: upload results. A batch is only ever sent when this is true; false here is a client bug and is refused."
+        },
+        "device": { "type": "boolean", "description": "Box 3: include device specs. When false, no report may carry `device`." },
+        "commercial": { "type": "boolean", "description": "Box 2: aggregated results may be used in commercial versions." }
+      }
+    },
+    "reports": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": { "$ref": "#/$defs/report" }
+    }
+  },
+  "allOf": [
+    {
+      "description": "No report may carry device specs once box 3 is off.",
+      "if": {
+        "required": ["consent"],
+        "properties": { "consent": { "required": ["device"], "properties": { "device": { "const": false } } } }
+      },
+      "then": {
+        "properties": { "reports": { "items": { "not": { "required": ["device"] } } } }
+      }
+    }
+  ],
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "hex16": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "app": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,31}/[0-9A-Za-z.+_-]{1,32}$" },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["report_id", "observed_at", "romset", "crc_set_hash", "hash_algo", "core", "core_hash", "result", "app"],
+      "properties": {
+        "report_id": { "$ref": "#/$defs/uuid", "description": "Idempotency key: resending the same report never counts twice." },
+        "observed_at": {
+          "type": "string",
+          "description": "ISO 8601 local time with offset, seconds precision.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "romset": {
+          "type": "string",
+          "description": "The set name only (sf2ce), lowercase, never a path and never a user's own file name. The engine's romset_name() lowercases and strips .zip/.7z; a name that is not a real set name is not reported at all.",
+          "pattern": "^[a-z0-9_]{1,64}$"
+        },
+        "crc_set_hash": { "$ref": "#/$defs/hex16", "description": "Content key, see docs/19 §2.1." },
+        "hash_algo": {
+          "enum": ["crc32-sorted-sha256-16@1", "crc32-archive-sorted-sha256-16@1"],
+          "description": "Which crc list the hash covers: the set as its dat defines it (complete match), or every file the archive holds. Same names as kSetHashAlgo / kArchiveHashAlgo in l3.h; the algorithm is part of the key, so two recipes never meet."
+        },
+        "core": { "type": "string", "pattern": "^[a-z0-9_]{1,40}$", "description": "Core id from the app's own core table, e.g. fbneo, mame2003_plus." },
+        "core_hash": {
+          "type": "string",
+          "description": "First 16 hex digits of the SHA-256 of the core library file. Empty when it cannot be read; such rows count as an unverified source.",
+          "pattern": "^([0-9a-f]{16})?$"
+        },
+        "core_build": { "type": "string", "maxLength": 64 },
+        "result": { "enum": ["ok", "partial", "fail"] },
+        "fail_stage": { "enum": ["load", "core_init", "driver", "video", "timeout"] },
+        "first_frame_ms": { "type": "integer", "minimum": 0, "maximum": 600000 },
+        "frames": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "archive_kind": { "enum": ["zip", "7z", "chd", "folder"] },
+        "romset_bytes": { "type": "integer", "minimum": 0, "maximum": 9007199254740992 },
+        "bios_state": { "enum": ["ok", "missing", "partial"] },
+        "device": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Only when box 3 is on.",
+          "properties": {
+            "cpu": { "type": "string", "maxLength": 64 },
+            "gpu": { "type": "string", "maxLength": 64 },
+            "os": { "type": "string", "maxLength": 64 },
+            "ram_gb": { "type": "integer", "minimum": 0, "maximum": 4096 }
+          }
+        },
+        "app": { "$ref": "#/$defs/app" }
+      }
+    }
+  }
+}

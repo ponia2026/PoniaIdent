@@ -15,6 +15,7 @@
 #include "core_rules.h"
 #include "dat_index.h"
 #include "dat_reader.h"
+#include "poniaident/l3.h"
 #include "poniaident/messages.h"
 #include "poniaident/pack.h"
 #include "zip_reader.h"
@@ -176,6 +177,7 @@ struct Identifier::Impl {
 
     std::vector<Loaded> dats;
     std::size_t total_sets = 0;
+    L3Results l3;  // published real-run results, empty unless load_l3 was called
 
     // set name -> driver file, filled from every dat that carries one. This is what lets a
     // dat whose driver field is missing or spelled differently still say "this is PGM".
@@ -270,6 +272,10 @@ void Identifier::adopt_pack(std::vector<PackSource>& sources) {
     }
 }
 
+bool Identifier::load_l3(const std::string& path, std::string& err) {
+    return impl_->l3.load_tsv(path, err);
+}
+
 std::size_t Identifier::set_count() const { return impl_->total_sets; }
 
 std::vector<std::string> Identifier::dats() const {
@@ -298,6 +304,14 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
     ZipArchive archive;
     if (!read_zip(archive_path, archive, err)) return false;
     out.entry_count = archive.entries.size();
+    {
+        std::vector<std::uint32_t> crcs;
+        crcs.reserve(archive.entries.size());
+        for (const ZipEntry& entry : archive.entries) {
+            if (counts_in_archive_hash(entry.name, entry.size)) crcs.push_back(entry.crc);
+        }
+        if (!crcs.empty()) out.archive_hash = crc_list_hash(std::move(crcs));
+    }
     if (archive.entries.empty()) return true;
 
     const std::string stem = file_stem(archive_path);
@@ -904,6 +918,22 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
 
     if (candidates.size() > 3) candidates.resize(3);
 
+    // Each candidate names a set of one dat; its content key is that dat's definition of the set.
+    for (Candidate& candidate : candidates) {
+        for (const Impl::Loaded& loaded : impl_->dats) {
+            if (loaded.core != candidate.dat) continue;
+            const SetDef* set = loaded.index->find(candidate.set);
+            if (!set) continue;
+            std::vector<std::uint32_t> crcs;
+            crcs.reserve(set->roms.size());
+            for (const RomDef& rom : set->roms) {
+                if (rom.has_crc) crcs.push_back(rom.crc);
+            }
+            if (!crcs.empty()) candidate.crc_set_hash = crc_list_hash(std::move(crcs));
+            break;
+        }
+    }
+
     if (!candidates.empty()) out.dat_core = candidates.front().core;
     out.candidates = std::move(candidates);
     out.core_choice = choose_core(out.candidates, impl_->target, impl_->use_full_mame);
@@ -937,6 +967,9 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
     const bool held_back = !out.candidates.empty() && out.candidates.front().alias &&
                            !out.candidates.front().alias_exact;
     if (!held_back) append_fallbacks(out.core_choice, impl_->target);
+    // Last, once the option list is complete: a core reported to fail can only make way for an
+    // option that is already in the list, fallbacks included.
+    if (!impl_->l3.empty()) apply_l3(out, impl_->l3);
     return true;
 }
 
@@ -1053,6 +1086,7 @@ bool Identifier::scan_folder(const std::string& folder, std::vector<Identificati
                                      dominant}),
                        {make_message("inferred_may_be_unknown")});
             append_fallbacks(identification.core_choice, impl_->target);
+            if (!impl_->l3.empty()) apply_l3(identification, impl_->l3);
         }
     }
     return true;

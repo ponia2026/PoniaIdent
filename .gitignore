@@ -21,6 +21,9 @@ Thumbs.db
 # MANIFEST.json stays tracked on purpose: it pins the inputs, sizes and hashes of what was built.
 dat/*
 !dat/MANIFEST.json
+!dat/README.md
+# Real-run (L3) batches and aggregates are user contributed data: never in the repository.
+dat/l3/
 # The L1 index holds only romset -> driver file facts, so its text form is tracked. The binary
 # .pidx is built from it (poniaident platform --write-index) and stays out like other build output.
 !dat/index/

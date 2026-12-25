@@ -23,6 +23,7 @@ add_library(poniaident STATIC
   src/engine/collection.cpp
   src/engine/platform.cpp
   src/engine/declaration.cpp
+  src/engine/l3.cpp
 )
 target_include_directories(poniaident
   PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/include
@@ -74,4 +75,7 @@ if(PONIAIDENT_BUILD_TESTS AND PONIAIDENT_BUILD_CLI)
   add_executable(declaration_test tests/declaration_test.cpp)
   target_link_libraries(declaration_test PRIVATE poniaident)
   add_test(NAME declaration COMMAND declaration_test)
+  add_executable(l3_test tests/l3_test.cpp)
+  target_link_libraries(l3_test PRIVATE poniaident)
+  add_test(NAME l3 COMMAND l3_test)
 endif()

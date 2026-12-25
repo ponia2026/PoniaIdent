@@ -42,6 +42,8 @@ const Template kTemplates[] = {
     {"default_core_differs", "the application's default core for {0} is {1}, but this romset is for {2}"},
     {"inferred_may_be_unknown",
      "if it will not run, the archive is truly unknown, not just a different version"},
+    {"l3_fails_on_core",
+     "real runs report that this content does not start on {0} ({1} users); it is tried after the others"},
 
     // Why this candidate (Candidate::reason)
     {"matched_dat_no_driver", "matched the {0} dat; no loaded dat knows this driver"},

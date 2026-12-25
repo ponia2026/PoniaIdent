@@ -3,6 +3,7 @@
 #include <cctype>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <map>
@@ -12,6 +13,7 @@
 
 #include "poniaident/collection.h"
 #include "poniaident/declaration.h"
+#include "poniaident/l3.h"
 #include "poniaident/identify.h"
 #include "poniaident/layout.h"
 #include "poniaident/pack.h"
@@ -36,7 +38,9 @@ void print_usage() {
         "\n"
         "options:\n"
         "  --pack <file> answer pack to match against; without --pack and --dat the\n"
-        "                poniaident.pidb next to the program is used\n"
+        "                poniaident.pidb in $PONIA_DAT_DIR or next to the program is used\n"
+        "  --l3 <file>   published L3 results (l3_results.tsv); default l3_results.tsv in\n"
+        "                $PONIA_DAT_DIR or next to the program, when present\n"
         "  --dat <file>  MAME or FBNeo style xml dat to match against (may be repeated:\n"
         "                earlier sources win ties). `pack` turns dats into a pack.\n"
         "  --json        machine readable output for other programs\n"
@@ -119,7 +123,7 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         "\"name_match\":%s,\"bios\":%s,\"matched\":%zu,\"identifying\":%zu,"
         "\"expected\":%zu,\"inherited\":%zu,\"inherited_from\":%s,"
         "\"missing\":%s,\"needs\":%s,\"split_package\":%s,\"needs_parent\":\"%s\","
-        "\"relation_only\":%s,\"dat\":\"%s\",\"alias\":%s,\"alias_exact\":%s,"
+        "\"relation_only\":%s,\"dat\":\"%s\",\"crc_set_hash\":\"%s\",\"alias\":%s,\"alias_exact\":%s,"
         "\"wrong_system\":%s,\"revised\":%s,\"changed\":%zu,"
         "\"driver_status\":\"%s\",\"baddump\":%zu,\"nodump\":%zu,\"merged\":%s,\"extras\":%zu,"
         "\"title\":\"%s\",\"reason\":%s}",
@@ -134,7 +138,7 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         candidate.split_package ? "true" : "false",
         json_escape(candidate.needs_parent).c_str(),
         candidate.relation_only ? "true" : "false", json_escape(candidate.dat).c_str(),
-        candidate.alias ? "true" : "false", candidate.alias_exact ? "true" : "false",
+        candidate.crc_set_hash.c_str(), candidate.alias ? "true" : "false", candidate.alias_exact ? "true" : "false",
         candidate.wrong_system ? "true" : "false", candidate.revised ? "true" : "false",
         candidate.changed, json_escape(candidate.driver_status).c_str(), candidate.baddump,
         candidate.nodump, candidate.merged ? "true" : "false", candidate.extras,
@@ -176,6 +180,12 @@ std::string json_core_choice(const poniaident::CoreChoice& choice) {
         out += option.available ? "true" : "false";
         out += ",\"first_download\":";
         out += option.first_download ? "true" : "false";
+        out += ",\"l3_verdict\":\"";
+        out += json_escape(option.l3_verdict);
+        out += "\",\"l3_users\":";
+        out += std::to_string(option.l3_users);
+        out += ",\"l3_installs\":";
+        out += std::to_string(option.l3_installs);
         out += '}';
     }
     out += "]}";
@@ -186,10 +196,14 @@ std::string json_core_choice(const poniaident::CoreChoice& choice) {
 void print_archive_json(const poniaident::Identification& result, const char* type) {
     std::printf("{");
     if (type && *type) std::printf("\"type\":\"%s\",", type);
-    std::printf("\"path\":\"%s\",\"dat_core\":\"%s\",\"entries\":%zu,\"core_choice\":%s,"
+    // l3_key: the content key an L3 sampler reports this archive under (see l3.h).
+    const poniaident::L3Key key = poniaident::l3_key_for(result);
+    std::printf("\"path\":\"%s\",\"dat_core\":\"%s\",\"entries\":%zu,\"archive_hash\":\"%s\","
+                "\"l3_key\":{\"romset\":\"%s\",\"hash_algo\":\"%s\",\"hash\":\"%s\"},\"core_choice\":%s,"
                 "\"candidates\":[",
                 json_escape(result.path).c_str(), json_escape(result.dat_core).c_str(),
-                result.entry_count, json_core_choice(result.core_choice).c_str());
+                result.entry_count, result.archive_hash.c_str(), json_escape(key.romset).c_str(),
+                key.hash_algo.c_str(), key.hash.c_str(), json_core_choice(result.core_choice).c_str());
     for (std::size_t c = 0; c < result.candidates.size(); ++c) {
         if (c) std::printf(",");
         print_candidate_json(result.candidates[c]);
@@ -234,13 +248,24 @@ bool file_exists(const std::string& path) {
     return true;
 }
 
-// The answer pack that is installed together with the program: next to the executable, or in
-// the current folder. Empty when there is none.
+// A data file installed together with the program (answer pack, L1 index, EmuELEC table, L3
+// results): in the folder PONIA_DAT_DIR names, then next to the executable, then in the current
+// folder. Empty when there is none. Data never lives at a path compiled into the program.
 std::string find_default_file(const char* argv0, const std::string& name) {
     const std::string program = argv0 ? argv0 : "";
     const std::size_t slash = program.find_last_of("/\\");
     const std::string folder = slash == std::string::npos ? std::string() : program.substr(0, slash + 1);
-    for (const std::string& candidate : {folder + name, name}) {
+    std::vector<std::string> candidates;
+    if (const char* dir = std::getenv("PONIA_DAT_DIR")) {
+        std::string base = dir;
+        if (!base.empty()) {
+            if (base.back() != '/' && base.back() != '\\') base += '/';
+            candidates.push_back(base + name);
+        }
+    }
+    candidates.push_back(folder + name);
+    candidates.push_back(name);
+    for (const std::string& candidate : candidates) {
         if (file_exists(candidate)) return candidate;
     }
     return std::string();
@@ -651,6 +676,7 @@ int main(int argc, char** argv) {
     std::string table_path;
     std::vector<std::string> dat_paths;
     std::vector<std::string> pack_paths;
+    std::vector<std::string> l3_paths;
     bool json = false;
     bool ndjson = false;
     bool recursive = false;
@@ -672,6 +698,12 @@ int main(int argc, char** argv) {
                 return 2;
             }
             pack_paths.push_back(argv[++i]);
+        } else if (arg == "--l3") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "--l3 needs a file\n");
+                return 2;
+            }
+            l3_paths.push_back(argv[++i]);
         } else if (arg == "--index") {
             if (i + 1 >= argc) {
                 std::fprintf(stderr, "--index needs a file\n");
@@ -806,6 +838,17 @@ int main(int argc, char** argv) {
     for (const std::string& dat_path : dat_paths) {
         if (!identifier.load_dat(dat_path, err)) {
             std::fprintf(stderr, "cannot load dat %s: %s\n", dat_path.c_str(), err.c_str());
+            return 1;
+        }
+    }
+    // Published L3 results are an extra: the default file is used when present, never required.
+    if (l3_paths.empty()) {
+        const std::string found = find_default_file(argv[0], "l3_results.tsv");
+        if (!found.empty()) l3_paths.push_back(found);
+    }
+    for (const std::string& l3_path : l3_paths) {
+        if (!identifier.load_l3(l3_path, err)) {
+            std::fprintf(stderr, "cannot load L3 results %s: %s\n", l3_path.c_str(), err.c_str());
             return 1;
         }
     }

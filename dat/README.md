@@ -1,0 +1,23 @@
+# dat/
+
+Data the engine reads, kept apart from the code. Only facts that can be republished are tracked in
+git; dats, packs and real-run data stay out (see `.gitignore`).
+
+| Path | In git | What it is | How to get it |
+|---|---|---|---|
+| `MANIFEST.json` | yes | inputs, sizes and hashes of the answer pack build | written by `prototype/tools/build_arcade_pack.py` |
+| `index/romset_to_sourcefile.tsv` | yes | L1 index: romset -> MAME driver file, 50,368 lines (MAME 0.289) | `prototype/tools/build_platform_index.py out.tsv mame.xml` |
+| `index/romset_to_sourcefile.pidx` | no | the same index in binary form, what front ends ship | `poniaident platform <any folder> --index index/romset_to_sourcefile.tsv --write-index index/romset_to_sourcefile.pidx` |
+| `mame.xml` | no | MAME 0.289 `-listxml` output (GPL-2.0-or-later) | run `mame -listxml > mame.xml` with MAME 0.289 |
+| `versions/mame2003-plus.xml` | no | MAME 2003-Plus list (CC BY-SA 4.0) | `metadat/mame/MAME 2003-Plus XML.xml` in https://github.com/libretro/libretro-database |
+| `versions/mame2010.xml` | no | MAME 2010 list (CC BY-SA 4.0) | `metadat/mame/MAME 2010 XML.xml` in the same repository |
+| `fbneo_arcade.dat` | no | FBNeo list; **non-commercial**, local development only | `fbneo -listinfo` |
+| `poniaident-arcade.pidb` | no | L2 answer pack (released as an attachment) | `prototype/tools/build_arcade_pack.py` |
+| `l3/` | no | real-run batches and aggregates (user contributed) | `prototype/tools/l3_aggregate.py` |
+
+The EmuELEC system table used by L0 is `prototype/data/emuelec_systems.tsv` (tracked; built by
+`prototype/tools/build_emuelec_table.py` from the upstream `es_systems` definitions, v3.9 to v4.8).
+
+Programs find these files through the `PONIA_DAT_DIR` environment variable, then next to the
+program; nothing is read from a path compiled into the engine. Licensing and credits for each
+file: `../Migration.md` and `../licenses/`.

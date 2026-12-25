@@ -243,6 +243,39 @@ assert zeta["missing"] == [], zeta
 print("identify folder aware checks passed")
 PY
 
+echo "--- L3 results reorder cores ---"
+# Through the whole identify path (fallbacks included): a core reported to fail on this content
+# has to end up behind the others, not stay first because the list was short when L3 was applied.
+python3 - "$WORK/one.json" "$WORK/l3.tsv" <<'PY'
+import json
+import sys
+
+archive = json.load(open(sys.argv[1], encoding="utf-8"))["archives"][0]
+key = archive["l3_key"]
+options = [o["core"] for o in archive["core_choice"]["options"]]
+assert key["hash"] and key["romset"] == "alpha", key
+assert len(options) > 1, options
+with open(sys.argv[2], "w", encoding="utf-8") as out:
+    out.write("romset\tcrc_set_hash\thash_algo\tcore\tcore_hash\tverdict\tusers\tinstalls\tok_ratio\n")
+    out.write("\t".join([key["romset"], key["hash"], key["hash_algo"], options[0], "aaaaaaaaaaaaaaaa",
+                         "fails", "3", "3", "0.0"]) + "\n")
+open(sys.argv[2] + ".first", "w").write(options[0])
+PY
+"$BIN" identify "$WORK/roms/alpha.zip" "${DATS[@]}" --l3 "$WORK/l3.tsv" --json > "$WORK/one_l3.json" 2>/dev/null
+python3 - "$WORK/one_l3.json" "$(cat "$WORK/l3.tsv.first")" <<'PY'
+import json
+import sys
+
+choice = json.load(open(sys.argv[1], encoding="utf-8"))["archives"][0]["core_choice"]
+first = sys.argv[2]
+options = choice["options"]
+assert options[-1]["core"] == first and options[-1]["l3_verdict"] == "fails", options
+assert options[-1]["l3_users"] == 3, options[-1]
+assert choice["core"] != first, choice
+assert any(n["code"] == "l3_fails_on_core" for n in choice["notes"]), choice["notes"]
+print("L3 reorder checks passed")
+PY
+
 echo "--- core choice ---"
 "$BIN" scan "$WORK/roms" "${DATS[@]}" --all --json > "$WORK/core.json" 2>/dev/null
 python3 - "$WORK/core.json" <<'PY'

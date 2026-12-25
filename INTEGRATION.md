@@ -171,9 +171,37 @@ ident.scan_tree(root, all, errors, sink);           // a folder tree, folder by 
 
 What a candidate row carries (JSON names): `set`, `title`, `system`, `confidence`, `completeness`, `purity`, `matched`,
 `identifying`, `expected`, `missing`, `needs`, `split_package` / `needs_parent`, `revised` / `changed`, `merged` /
-`extras`, `alias` / `alias_exact`, `driver_status` / `baddump`. Each core option: `core`, `score`, `completeness`,
-`verified`, `driver_status`, `available`, `first_download`, `guess`. `certain` and `probable` are answers; `weak` and
-`unknown` are not.
+`extras`, `alias` / `alias_exact`, `driver_status` / `baddump`, `crc_set_hash`. Each core option: `core`, `score`,
+`completeness`, `verified`, `driver_status`, `available`, `first_download`, `guess`, `l3_verdict`, `l3_users`,
+`l3_installs`.
+Each archive: `archive_hash` and `l3_key`. `certain` and `probable` are answers; `weak` and `unknown` are not.
+
+## L3: real runs (samplers and the published aggregate)
+
+The engine does not run cores. It names the content a run belongs to, and reads what samplers reported
+(`<poniaident/l3.h>`; the full design is in `docs/17`, the report format in `schema/l3-report-v1.json`).
+
+- **Content key.** `l3_key_for(result)` (and `l3_key` in the JSON) is what a sampler reports under. A `certain` match
+  uses `crc_set_hash`, the set as its dat defines it (`crc32-sorted-sha256-16@1`), so two users with the same complete
+  set share a key however their zips are packed. Anything else uses `archive_hash`, what the archive holds
+  (`crc32-archive-sorted-sha256-16@1`; folders, empty files and `.txt .nfo .md .dat .xml .json .ini .cfg` side files
+  do not count). The key is always named after the **identified set**, never after the user's file name. An empty key
+  (nothing identified, a bios, a set name outside `[a-z0-9_]`) means: do not report this run.
+- **Identity.** A person is `user_id` (`u_` + 26 Crockford Base32 characters, pure random) in an `identity.json` every
+  Ponia product on the machine shares; a machine is `install_id`. `user_token` proves a withdrawal and never travels
+  in a batch. Details: `docs/19 §6`.
+- **Recording.** `prototype/tools/l3_client_reference.py` is the reference a sampler copies: results go to a local
+  queue first, a batch is exported on request, nothing is sent anywhere. It validates against the schema's whitelist
+  (and against the schema file itself when the `jsonschema` package is installed), so no path, machine name or account
+  can enter a report. Uploading is not built yet.
+- **Aggregating.** `prototype/tools/l3_aggregate.py` turns batches into `l3_results.tsv` + `MANIFEST.json`. One vote
+  per person: each user's own ok share (only `ok` counts; `partial` does not), averaged over users. A key is published
+  with at least 3 users and 3 installs. Verdicts are `high` (>= 0.90), `medium` (>= 0.50) and `fails`; a key whose
+  `core_hash` is empty is never `high`. `--commercial-only` keeps only batches whose consent allows commercial use.
+- **Using it.** `ident.load_l3("l3_results.tsv", err)` (CLI: `--l3`, or `l3_results.tsv` in `$PONIA_DAT_DIR`). Columns
+  are read by header name. Each core option then carries `l3_verdict` / `l3_users` / `l3_installs`, and a core the
+  content is reported to fail on is moved behind the others with the note `l3_fails_on_core`. A dat match says the
+  files are right; a failing run says this core still does not start them.
 
 ## Messages and translation
 
@@ -194,7 +222,10 @@ core names), not sentences; their `problems` lists and every `err` string are En
 | `poniaident survey <root> [--json]` | layout only |
 | `poniaident pack <out.pidb> --dat <file> ...` | builds an L2 pack |
 
-`--target <name>` sets the build target for L2 core choice. `platform` walks the folder and every folder below it.
+`--target <name>` sets the build target for L2 core choice; `--l3 <file>` loads published L3 results for `identify`,
+`scan` and `plan`. Data files (`poniaident.pidb`, `romset_to_sourcefile.pidx`, `emuelec_systems.tsv`,
+`l3_results.tsv`) are looked for in `$PONIA_DAT_DIR`, then next to the program. `platform` walks the folder and every
+folder below it.
 
 ## Not covered yet
 

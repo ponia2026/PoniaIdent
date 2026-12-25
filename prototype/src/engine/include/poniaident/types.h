@@ -110,6 +110,11 @@ struct Candidate {
     std::size_t absent = 0;
     std::string dat;  // the dat this candidate came from (its core name)
 
+    // The set's content as that dat defines it (algorithm kSetHashAlgo in l3.h): the key L3 runs
+    // are reported and looked up under. It names the dat's set, not this archive, so it stands
+    // for what was run only when the archive matches the set completely (confidence certain).
+    std::string crc_set_hash;
+
     // The collection says this folder is MAME, but the set is only in an FBNeo dat.
     bool wrong_system = false;
     std::size_t matched = 0;
@@ -148,6 +153,11 @@ struct CoreOption {
     std::string driver_status;    // the dat's own rating of the set on this core
     bool flawed_dump = false;     // the dat flags a bad or missing dump in this set
     bool guess = false;           // no dat vouches for this core; a blind fallback to try last
+    // What real runs reported for this content on this core (empty when nothing was loaded or
+    // reported): high, medium or fails, from how many distinct people and installs.
+    std::string l3_verdict;
+    unsigned l3_users = 0;
+    unsigned l3_installs = 0;
 };
 
 // The answer to "which .so do I run", and what it rests on.
@@ -166,6 +176,9 @@ struct Identification {
     std::string path;
     std::string dat_core;  // core implied by the dat that produced the match
     std::size_t entry_count = 0;
+    // What the archive itself holds (algorithm kArchiveHashAlgo in l3.h): the L3 key to report
+    // under when no candidate matches completely. Empty for an archive with no file entries.
+    std::string archive_hash;
     std::vector<Candidate> candidates;  // best first, at most three
     CoreChoice core_choice;             // which core to launch, with its evidence
     bool has_match() const { return !candidates.empty(); }

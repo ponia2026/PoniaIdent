@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- L2 answers name their content: `crc_set_hash` on every candidate (the set as its dat defines it) and `archive_hash`
+  on every archive (what the zip holds, without folders, empty files and text side files), each with its algorithm
+  name. `l3_key` in the JSON says which one an L3 report belongs under; it is always named after the identified set,
+  never after the file, and is empty when the run must not be reported.
+- L3 (`poniaident/l3.h`): `load_l3` / `--l3` read the published `l3_results.tsv` by column name; core options carry
+  `l3_verdict`, `l3_users` and `l3_installs`, and a core the content is reported to fail on is tried after the others
+  (note `l3_fails_on_core`). Results from samplers that could not read their core binary are never `high`.
+- `schema/l3-report-v1.json`, the report format; `tools/l3_client_reference.py`, a reference sampler with a shared
+  `identity.json` (`user_id`, `user_token`) that records locally and exports batches (no network);
+  `tools/l3_aggregate.py`, which builds `l3_results.tsv` and its manifest with one vote per person and a threshold of
+  3 users and 3 installs.
+- Data files are found through `PONIA_DAT_DIR` first. `dat/README.md` lists every data file and how to get it;
+  `licenses/` holds MAME's license statement, the GPL-2.0 text and FBNeo's license, verbatim.
+
 ## 1.0.0-rc3
 
 - Four layers: L0 (front end declaration), L1 (platform from the file name), L2 (dat check of the content), L3 (a real
