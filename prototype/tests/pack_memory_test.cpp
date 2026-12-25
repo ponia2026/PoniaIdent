@@ -32,7 +32,8 @@ void check(bool condition, const char* what) {
 int main() {
     namespace fs = std::filesystem;
     const fs::path dir = fs::temp_directory_path() / "poniaident_pack_memory_test";
-    fs::remove_all(dir);
+    std::error_code ec;
+    fs::remove_all(dir, ec);
     fs::create_directories(dir);
 
     const fs::path dat = dir / "fbneo.dat";
@@ -52,8 +53,12 @@ int main() {
     check(poniaident::build_pack({dat.string()}, pack.string(), written, err) && written == 2,
           "build_pack writes the two sets");
 
-    std::ifstream in(pack, std::ios::binary);
-    const std::vector<char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    // Read and close at once: Windows cannot delete a file that is still open.
+    std::vector<char> bytes;
+    {
+        std::ifstream in(pack, std::ios::binary);
+        bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
     check(bytes.size() > 16, "the pack file is not empty");
 
     {
@@ -89,7 +94,7 @@ int main() {
         check(!probe.load_pack_memory(nullptr, 100, e), "a null buffer is refused");
     }
 
-    fs::remove_all(dir);
+    fs::remove_all(dir, ec);
     std::printf("failures: %d\n", failures);
     return failures == 0 ? 0 : 1;
 }

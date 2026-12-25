@@ -2,6 +2,13 @@
 
 ## 1.0.0-rc4
 
+- Windows: `poniaident.exe` (x64, static runtime) is built and tested by CI and attached to the release as
+  `poniaident-<version>-windows-x64.zip`. Every executable runs with the UTF-8 code page (an embedded manifest,
+  Windows 10 1903 or later), so collections in folders and files named outside ASCII are read and reported correctly;
+  `tests/unicode_path_test.cpp` and `tests/cli_unicode_check.py` check it on Linux and Windows.
+- `--target windows-x64` (`Target::WindowsX64`), following the 64-bit rules; `--target` is in the usage text.
+- `declare` on a folder with no front end definition answers `"layout": "bare"` with no declaration and exits 0;
+  only a path that is no folder fails.
 - L2 answers name their content: `crc_set_hash` on every candidate (the set as its dat defines it) and `archive_hash`
   on every archive (what the zip holds, without folders, empty files and text side files), each with its algorithm
   name. `l3_key` in the JSON says which one an L3 report belongs under; it is always named after the identified set,
