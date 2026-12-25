@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc6
 
 - `resolve_core` (`poniaident/resolve.h`) and `poniaident resolve`: one answer to "which core runs this ROM" from L0
   to L3, each later layer outweighing the earlier ones, with a confidence, the layer that decided and the answer at

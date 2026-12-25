@@ -1,6 +1,6 @@
 # Integrating PoniaIdent (for PoniaEmu and other front ends)
 
-What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc4.
+What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc6.
 Data provenance and licensing for the files you ship are in [`Migration.md`](Migration.md).
 
 ## Four layers, and which ones a front end uses
@@ -12,7 +12,8 @@ Data provenance and licensing for the files you ship are in [`Migration.md`](Mig
 | **L2** dat check | does the content match what a core expects? | every zip's directory (names, sizes, crc32) against a dat | seconds, plus a 15 MB answer pack | PoniaMDM (desktop) |
 | **L3** real run | does the core actually load it? | a core and the rom | minutes to hours | PoniaMDM (desktop) |
 
-**PoniaEmu uses L0 and L1 only.** It ships the 0.96 MB L1 index, not the 15 MB answer pack, and never opens an archive.
+**PoniaEmu uses L0 and L1 only**, through `resolve_core` with `max_layer = L1` (below). It ships the L1 index (about
+1.2 MB), not the 15 MB answer pack, and never opens an archive.
 On Android every file opened through the storage framework costs 5 to 20 ms, so L2 (which opens every zip) would add a
 minute per scan; L0 and L1 read only names. The price is that PoniaEmu does not verify ROM content: a romset with the
 right name but wrong files is only caught when the core refuses it. L2 and L3 belong to the desktop tool, which writes
