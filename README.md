@@ -95,8 +95,10 @@ PoniaIdent never ships dats. They are fetched on your own machine from the upstr
 
 ## For front ends
 
-`INTEGRATION.md` is the page for PoniaEmu and any other front end: how to link or call the engine, what to do with the
-ordered core list and the message codes, and what is not covered yet.
+`INTEGRATION.md` is the page for PoniaEmu and any other front end: the four layers and which ones a front end uses
+(PoniaEmu: L0 declarations and L1 platform from the file name, no answer pack), how to link or call the engine, what to
+do with the ordered core lists, and what is not covered yet. `Migration.md` covers the data files you ship and how to
+credit them.
 
 ## Licensing
 

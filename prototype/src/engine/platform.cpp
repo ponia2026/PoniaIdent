@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Ponia
 #include "poniaident/platform.h"
 
+#include "core_rules.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstring>
@@ -43,6 +45,19 @@ std::string bucket_for(const std::string& stem) {
     return "arcade";
 }
 
+// Which cores to try for a bucket, best first. FBNeo leads wherever it emulates the hardware
+// well; the year-versioned MAME cores follow because they cover most of the same boards with
+// older romsets. Hardware only the current MAME emulates goes to the full core alone. These
+// are platform rules, not checks: L2 (a dat match) is what verifies a romset for a core.
+std::vector<std::string> cores_for(const std::string& bucket) {
+    if (bucket == "cps1" || bucket == "cps2" || bucket == "neogeo" || bucket == "pgm" || bucket == "arcade") {
+        return {"fbneo", "mame2003_plus", "mame2010"};
+    }
+    if (bucket == "cps3") return {"fbneo", "mame2010"};
+    if (bucket == "pgm2") return {"mamearcade"};
+    return {};  // device, unknown: nothing to run
+}
+
 }  // namespace
 
 std::string romset_name(const std::string& path) {
@@ -72,8 +87,13 @@ Platform platform_from_sourcefile(const std::string& sourcefile) {
     if (dot != std::string::npos && dot > 0) stem.erase(dot);
 
     result.platform = folder.empty() ? stem : folder + "/" + stem;
-    result.bucket = bucket_for(stem);
-    result.coarse = folder == "misc";
+    // MAME keeps cpu, sound and other device definitions under devices/: they have roms of their
+    // own but are not games, so they get a bucket of their own and no core.
+    const bool device = folder == "devices" || starts_with(folder, "devices/");
+    result.bucket = device ? "device" : bucket_for(stem);
+    result.system = system_from_driver(sourcefile);
+    result.cores = cores_for(result.bucket);
+    result.coarse = device || folder == "misc";
     return result;
 }
 
@@ -117,17 +137,13 @@ std::uint16_t PlatformIndex::intern(const std::string& sourcefile) {
     return id;
 }
 
-void PlatformIndex::add(const std::string& romset, const std::string& sourcefile) {
-    if (romset.empty() || sourcefile.empty() || romset.size() > 255) return;
-    if (binary_) {  // a text edit on a binary index starts from an empty text index
-        binary_ = false;
-        blob_.clear();
-        drivers_.clear();
-        driver_ids_.clear();
-        set_count_ = 0;
-    }
-    if (drivers_.size() >= 65535 && driver_ids_.find(sourcefile) == driver_ids_.end()) return;
-    id_by_set_.emplace(lower(romset), intern(sourcefile));
+bool PlatformIndex::add(const std::string& romset, const std::string& sourcefile) {
+    if (binary_ || romset.empty() || sourcefile.empty() || romset.size() > 255) return false;
+    if (drivers_.size() >= 65535 && driver_ids_.find(sourcefile) == driver_ids_.end()) return false;
+    const std::string key = lower(romset);
+    if (id_by_set_.count(key)) return false;
+    id_by_set_.emplace(key, intern(sourcefile));
+    return true;
 }
 
 std::size_t PlatformIndex::load_text(const std::string& text) {
@@ -139,9 +155,7 @@ std::size_t PlatformIndex::load_text(const std::string& text) {
         if (line.empty() || line[0] == '#') continue;
         const std::size_t tab = line.find('\t');
         if (tab == std::string::npos) continue;
-        const std::size_t before = size();
-        add(trim_line(line.substr(0, tab)), trim_line(line.substr(tab + 1)));
-        if (size() != before) ++added;
+        if (add(trim_line(line.substr(0, tab)), trim_line(line.substr(tab + 1)))) ++added;
     }
     return added;
 }
@@ -152,6 +166,8 @@ bool PlatformIndex::load_tsv(const std::string& path, std::string& error) {
         error = "cannot open " + path;
         return false;
     }
+    // A file load replaces whatever the index held, like load_binary does.
+    *this = PlatformIndex();
     std::ostringstream buffer;
     buffer << file.rdbuf();
     load_text(buffer.str());
@@ -211,9 +227,12 @@ bool PlatformIndex::load_binary_memory(const void* data, std::size_t size, std::
     }
 
     // Every record must lie inside the name block and name a real driver, so lookups never
-    // have to check again.
+    // have to check again; and the names must rise strictly, or the binary search would answer
+    // wrong without any sign of it.
     const std::size_t offsets_at = drivers_end;
     const std::size_t names_at = offsets_at + static_cast<std::size_t>(offsets_bytes);
+    const unsigned char* previous = nullptr;
+    std::size_t previous_length = 0;
     for (std::uint32_t i = 0; i < set_count; ++i) {
         const std::uint32_t offset = read_u32(bytes + offsets_at + static_cast<std::size_t>(i) * 4);
         if (offset >= name_bytes) {
@@ -226,6 +245,16 @@ bool PlatformIndex::load_binary_memory(const void* data, std::size_t size, std::
             error = "platform index name table is damaged";
             return false;
         }
+        const unsigned char* name = bytes + record + 1;
+        if (previous) {
+            const int order = std::memcmp(previous, name, std::min(previous_length, length));
+            if (order > 0 || (order == 0 && previous_length >= length)) {
+                error = "platform index names are not sorted";
+                return false;
+            }
+        }
+        previous = name;
+        previous_length = length;
     }
 
     blob_.assign(bytes, bytes + size);

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <unordered_map>
 
 namespace poniaident {
 namespace {
@@ -178,11 +179,15 @@ std::string dat_family(const std::string& dat_core) {
 std::string system_from_driver(const std::string& sourcefile) {
     const std::string driver = driver_stem(sourcefile);
     if (driver.empty()) return "";
-    const std::string key = normalize_key(driver);
-    for (const DriverFamily& family : kDriverFamilies) {
-        if (key == normalize_key(family.driver)) return family.system;
-    }
-    return driver;
+    // Built once: the table is looked up for every driver of an index, thousands of times.
+    // The first entry for a key wins, as the linear search it replaces did.
+    static const std::unordered_map<std::string, const char*> by_key = [] {
+        std::unordered_map<std::string, const char*> map;
+        for (const DriverFamily& family : kDriverFamilies) map.emplace(normalize_key(family.driver), family.system);
+        return map;
+    }();
+    const auto it = by_key.find(normalize_key(driver));
+    return it == by_key.end() ? driver : std::string(it->second);
 }
 
 CoreSuggestion suggest_core(const std::string& driver, const std::string& driver_from,

@@ -226,12 +226,16 @@ LaunchCore core_from_launch(const std::string& launch) {
     } else if (key == "mame2003plus") {
         result.family = "mame";
         result.core = "mame2003_plus";
-    } else if (key == "mame2010") {
-        result.family = "mame";
-        result.core = "mame2010";
-    } else if (key == "mame" || key == "mamearcade" || key == "mame2015" || key == "mame2016") {
+    } else if (key == "mame" || key == "mamearcade") {
+        // The current MAME core; the front end knows it as "mamearcade".
         result.family = "mame";
         result.core = "mamearcade";
+    } else if (key.rfind("mame", 0) == 0 && key.size() == 8 &&
+               std::all_of(key.begin() + 4, key.end(), [](char c) { return std::isdigit(static_cast<unsigned char>(c)); })) {
+        // A year-versioned MAME core (mame2000, mame2003, mame2010, mame2015, mame2016...) is its
+        // own core with its own romset version: keep the name, never promote it to full MAME.
+        result.family = "mame";
+        result.core = key;
     } else {
         result.family = "other";
         result.core = name;
@@ -255,7 +259,14 @@ bool read_pegasus_metadata(const std::string& path, std::vector<PegasusCollectio
     auto add_value = [&](const std::string& value) {
         if (value.empty()) return;
         if (game) {
-            if (key == "file" || key == "files") game->files.push_back(value);
+            if (key == "file" || key == "files") {
+                // A list written as "- name" keeps the name only.
+                std::string file = value;
+                if (file.size() > 2 && file[0] == '-' && std::isspace(static_cast<unsigned char>(file[1]))) {
+                    file = trim(file.substr(1));
+                }
+                if (!file.empty()) game->files.push_back(file);
+            }
             else if (key == "launch" || key == "command") {
                 game->launch += (game->launch.empty() ? "" : " ") + value;
             } else if (key == "game") {

@@ -15,14 +15,23 @@ Command line: `poniaident declare <root>` and `poniaident platform <folder|archi
 converts the text index to the compact binary one that front ends should ship.
 
 `PlatformIndex::classify` now returns a `const Platform&` owned by the index (it used to return a
-copy). Keep the index alive while you use the result.
+copy). Keep the index alive while you use the result. `Platform` also carries `system` (hardware
+family, the same words L2 uses) and `cores` (cores to try, by platform rules); MAME device
+definitions get the bucket `device` with no core. `PlatformIndex::add` returns `bool` and refuses to
+edit an index loaded from a binary file. A `.pidx` whose names are not strictly sorted is refused.
+
+L0: `PegasusDeclareSummary` and `EmuelecResult` report `problems` (unreadable files, an interrupted
+walk) instead of dropping them silently. Year-versioned MAME cores in a Pegasus `launch`
+(`mame2003`, `mame2015`, `mame2016`) keep their own names instead of being read as full MAME.
+
+How a front end calls all of this: [`INTEGRATION.md`](INTEGRATION.md).
 
 ## 2. Files you may ship, and where each comes from
 
 | File | Content | Source | License of the source |
 |---|---|---|---|
 | `romset_to_sourcefile.tsv` / `.pidx` | romset name -> MAME driver file (`sf2ce` -> `capcom/cps1.cpp`) | `mame -listxml`, MAME 0.289 | GPL-2.0-or-later (BSD-3-Clause for parts) |
-| `emuelec_systems.tsv` | system names and core lists per EmuELEC release | upstream `es_systems.cfg` / `es_systems.json`, tags v3.9 to v4.8 | EmuELEC repository license (not yet checked; confirm before shipping this file) |
+| `emuelec_systems.tsv` | system names and core lists per EmuELEC release | upstream `es_systems.cfg` (v3.9 to v4.7) / `es_systems.json` (v4.8), under `packages/sx05re/emuelec-emulationstation/config/` at each tag | GPL-2.0-or-later (EmuELEC original files, per the EmuELEC README); see §6.1 for the distribution's extra terms |
 
 Both files hold facts only: names, file paths and core names. They hold **no ROM lists, no
 CRC values, no descriptions and no game titles.**
@@ -44,9 +53,12 @@ CRC values, no descriptions and no game titles.**
    > Platform index generated from MAME 0.289 (`mame -listxml`), GPL-2.0-or-later.
    > https://github.com/mamedev/mame/tree/mame0289
 
+   > System table generated from EmuELEC `es_systems` definitions (v3.9 to v4.8), GPL-2.0-or-later.
+   > https://github.com/EmuELEC/EmuELEC
+
    A link to the tagged source is enough as the credit. Use the version tag, not `master`.
-2. **Ship the license text**, not only a link: `licenses/MAME-COPYING.txt` (GPL-2.0 text).
-   Do the same for EmuELEC if you ship `emuelec_systems.tsv`.
+2. **Ship the license text**, not only a link: `licenses/MAME-COPYING.txt` (GPL-2.0 text), and the
+   same GPL-2.0 text for EmuELEC if you ship `emuelec_systems.tsv`.
 3. **Do not claim affiliation** with MAME, EmuELEC or Pegasus. Use their names only to say where
    the data came from.
 4. **Record provenance** when you regenerate: source file name, MAME version and a hash, as
@@ -66,7 +78,24 @@ CRC values, no descriptions and no game titles.**
   (libretro-database) may be added only if each entry's origin is tracked and the attribution and
   share-alike terms are met.
 
-## 6. If you are not PoniaEmu
+## 6. EmuELEC terms, and if you are not PoniaEmu
+
+### 6.1 EmuELEC
+
+The EmuELEC README states that its original files are GPL-2.0-or-later, and adds two terms for the
+distribution as a whole:
+
+- the distribution contains non-commercial emulators and cores, so it may not be sold, bundled or
+  included in commercial products (devices, applications or anything similar);
+- EmuELEC logos, videos, images and branding may not be used in a commercial application without
+  permission.
+
+For a free, open source front end, shipping `emuelec_systems.tsv` (system and core names extracted from
+GPL-2.0-or-later files) is fine. **Never use EmuELEC logos, screenshots or other branding**; credit it in
+text with a link. A commercial product should not ship this table: read the user's own
+`/storage/.config/emulationstation/es_systems.cfg` on the device instead, or skip the EmuELEC fingerprint.
+
+### 6.2 Other projects
 
 - A closed source product can use the index under GPL-2.0-or-later terms only if it keeps the
   data a separate, replaceable file and respects the credit and license-text rules above. If in

@@ -46,17 +46,43 @@ std::string read_file(const fs::path& path) {
     return buffer.str();
 }
 
-// Text between <tag> and </tag> starting at `from`; empty when absent. `next` receives the
-// position after the closing tag.
+// Text between <tag ...> and </tag> starting at `from`; empty when absent. The opening tag may
+// carry attributes (<game id="1">). `next` receives the position after the closing tag and is
+// left alone when no complete element is found.
 std::string between(const std::string& text, const std::string& tag, std::size_t from, std::size_t& next) {
-    const std::string open = "<" + tag + ">";
+    const std::string open = "<" + tag;
     const std::string close = "</" + tag + ">";
-    const std::size_t begin = text.find(open, from);
-    if (begin == std::string::npos) return std::string();
-    const std::size_t end = text.find(close, begin + open.size());
-    if (end == std::string::npos) return std::string();
-    next = end + close.size();
-    return text.substr(begin + open.size(), end - begin - open.size());
+    std::size_t begin = text.find(open, from);
+    while (begin != std::string::npos) {
+        const std::size_t after = begin + open.size();
+        const bool is_tag =
+            after < text.size() && (text[after] == '>' || text[after] == '/' ||
+                                    std::isspace(static_cast<unsigned char>(text[after])));
+        if (!is_tag) {  // <gameList> is not <game>
+            begin = text.find(open, after);
+            continue;
+        }
+        const std::size_t content = text.find('>', after);
+        if (content == std::string::npos) return std::string();
+        if (text[content - 1] == '/') {  // <game/> has no content; look further
+            begin = text.find(open, content + 1);
+            continue;
+        }
+        const std::size_t end = text.find(close, content + 1);
+        if (end == std::string::npos) return std::string();
+        next = end + close.size();
+        return text.substr(content + 1, end - content - 1);
+    }
+    return std::string();
+}
+
+// A game's path as reported: relative to the root when it lies inside it, else the full path.
+// Never empty, because an empty game means "the whole system".
+std::string game_path(const fs::path& full, const std::string& root) {
+    std::error_code ec;
+    const std::string relative = fs::relative(full, root, ec).generic_string();
+    if (ec || relative.empty() || relative == "." || relative.rfind("..", 0) == 0) return full.generic_string();
+    return relative;
 }
 
 std::string trim(const std::string& text) {
@@ -81,15 +107,20 @@ bool declare_pegasus(const std::string& root, std::vector<Declaration>& out, Peg
     summary = PegasusDeclareSummary();
     std::size_t files_seen = 0;
 
-    for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
-         !ec && it != end; it.increment(ec)) {
+    fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec);
+    const fs::recursive_directory_iterator end{};
+    for (; !ec && it != end; it.increment(ec)) {
         std::error_code type_ec;
         if (!it->is_regular_file(type_ec)) continue;
         if (it->path().filename().string() != "metadata.pegasus.txt") continue;
 
         std::vector<PegasusCollection> collections;
         std::string read_error;
-        if (!read_pegasus_metadata(it->path().string(), collections, read_error)) continue;
+        if (!read_pegasus_metadata(it->path().string(), collections, read_error)) {
+            ++summary.unreadable;
+            summary.problems.push_back(read_error);
+            continue;
+        }
         ++files_seen;
         const fs::path base = it->path().parent_path();
 
@@ -105,7 +136,7 @@ bool declare_pegasus(const std::string& root, std::vector<Declaration>& out, Peg
                     const fs::path full = fs::path(file).is_absolute() ? fs::path(file) : base / file;
                     Declaration entry;
                     entry.system = collection.name;
-                    entry.game = fs::relative(full, root, type_ec).generic_string();
+                    entry.game = game_path(full, root);
                     entry.core = game.declared.core;
                     entry.source = game.launch.empty() ? "pegasus-collection" : "pegasus-game";
                     entry.confidence = "high";
@@ -114,8 +145,13 @@ bool declare_pegasus(const std::string& root, std::vector<Declaration>& out, Peg
             }
         }
     }
+    if (ec) {
+        // The walk stopped early: what was read is still returned, but it is not the whole tree.
+        summary.complete = false;
+        summary.problems.push_back("folder walk stopped: " + ec.message());
+    }
     if (files_seen == 0) {
-        error = "no metadata.pegasus.txt found";
+        error = summary.unreadable ? "no readable metadata.pegasus.txt found" : "no metadata.pegasus.txt found";
         return false;
     }
     return true;
@@ -236,8 +272,11 @@ Declaration system_declaration(const std::string& name, const EmuelecTable::Syst
 }
 
 // Per-game <core> overrides in a gamelist.xml: a direct statement by the user.
-void read_gamelist_overrides(const fs::path& gamelist, const std::string& system, const std::string& root,
+bool read_gamelist_overrides(const fs::path& gamelist, const std::string& system, const std::string& root,
                              std::vector<Declaration>& out) {
+    std::ifstream probe(gamelist, std::ios::binary);
+    if (!probe) return false;
+    probe.close();
     const std::string text = read_file(gamelist);
     std::size_t pos = 0;
     for (;;) {
@@ -252,16 +291,16 @@ void read_gamelist_overrides(const fs::path& gamelist, const std::string& system
 
         std::string relative = path;
         if (relative.rfind("./", 0) == 0) relative.erase(0, 2);
-        std::error_code ec;
         const fs::path full = fs::path(relative).is_absolute() ? fs::path(relative) : gamelist.parent_path() / relative;
         Declaration entry;
         entry.system = system;
-        entry.game = fs::relative(full, root, ec).generic_string();
+        entry.game = game_path(full, root);
         entry.core = core;
         entry.source = "gamelist";
         entry.confidence = "high";
         out.push_back(std::move(entry));
     }
+    return true;
 }
 
 }  // namespace
@@ -371,7 +410,9 @@ bool declare_emuelec(const std::string& root, const EmuelecTable& table, Emuelec
     // Gamelist overrides win over the release guess for the games they name.
     for (const std::string& name : names) {
         const fs::path gamelist = fs::path(root) / name / "gamelist.xml";
-        if (fs::exists(gamelist, ec)) read_gamelist_overrides(gamelist, lower(name), root, out.declarations);
+        if (fs::exists(gamelist, ec) && !read_gamelist_overrides(gamelist, lower(name), root, out.declarations)) {
+            out.problems.push_back("cannot read " + gamelist.generic_string());
+        }
     }
     return true;
 }

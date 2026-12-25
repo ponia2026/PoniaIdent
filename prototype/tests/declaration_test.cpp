@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "poniaident/declaration.h"
+#include "poniaident/layout.h"
 
 namespace fs = std::filesystem;
 
@@ -57,6 +58,12 @@ int main() {
                 "file: b.zip\n"
                 "launch: r -L cores/mame2003_plus_libretro.dll {file.path}\n"
                 "\n"
+                "game: Listed Files\n"
+                "files:\n"
+                "  - d1.zip\n"
+                "  - d2.zip\n"
+                "launch: r -L cores/mame2016_libretro.so {file.path}\n"
+                "\n"
                 "collection: Q\n"
                 "\n"
                 "game: Nothing\n"
@@ -66,7 +73,18 @@ int main() {
     poniaident::PegasusDeclareSummary summary;
     std::string error;
     check(poniaident::declare_pegasus(root.string(), declared, summary, error), "pegasus reads");
-    check(summary.games == 3 && summary.declared == 2 && summary.undeclared == 1, "pegasus summary counts");
+    check(summary.games == 4 && summary.declared == 3 && summary.undeclared == 1, "pegasus summary counts");
+    check(summary.complete && summary.problems.empty() && summary.unreadable == 0, "a clean read reports no problem");
+    const poniaident::Declaration* listed = find(declared, "P", "Roms/d2.zip");
+    check(listed && listed->core == "mame2016", "a \"- name\" list item is a file, and mame2016 keeps its own name");
+    check(find(declared, "P", "Roms/- d1.zip") == nullptr, "the list marker is not part of the file name");
+
+    // Year-versioned MAME cores keep their names; only the current core is full MAME.
+    check(poniaident::core_from_launch("-L mame2003_libretro.so").core == "mame2003", "mame2003 is its own core");
+    check(poniaident::core_from_launch("-L mame2003_libretro.so").family == "mame", "mame2003 is MAME family");
+    check(poniaident::core_from_launch("-L mame2015_libretro.so").core == "mame2015", "mame2015 is not full MAME");
+    check(poniaident::core_from_launch("-L mame_libretro.so").core == "mamearcade", "current MAME is mamearcade");
+    check(poniaident::core_from_launch("-L mame2003_plus_libretro.so").core == "mame2003_plus", "plus stays plus");
     const poniaident::Declaration* col = find(declared, "P", "Roms/a.zip");
     const poniaident::Declaration* own = find(declared, "P", "Roms/b.zip");
     check(col && col->core == "fbneo" && col->source == "pegasus-collection" && col->confidence == "high",
@@ -138,6 +156,8 @@ int main() {
     {
         std::ofstream list(drive / "arcade" / "gamelist.xml");
         list << "<gameList><game><path>./sf2.zip</path><name>SF2</name><core>fbneo</core></game>"
+                "<game/>"
+                "<game id=\"7\" source=\"x\">\n  <path>./ffight.zip</path>\n  <core>mame2010</core>\n</game>"
                 "<game><path>./other.zip</path></game></gameList>";
     }
     poniaident::EmuelecResult result;
@@ -147,6 +167,10 @@ int main() {
               override_entry->source == "gamelist",
           "a per-game core in gamelist.xml is a high confidence statement");
     check(find(result.declarations, "arcade", "arcade/other.zip") == nullptr, "a game without <core> adds nothing");
+    const poniaident::Declaration* with_attributes = find(result.declarations, "arcade", "arcade/ffight.zip");
+    check(with_attributes && with_attributes->core == "mame2010",
+          "a <game> tag with attributes, after an empty <game/>, is still read");
+    check(result.problems.empty(), "readable gamelists report no problem");
     check(find(result.declarations, "nes") != nullptr, "system level answers are kept next to overrides");
 
     fs::remove_all(root, ec);

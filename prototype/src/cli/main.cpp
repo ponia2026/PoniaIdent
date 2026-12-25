@@ -468,6 +468,8 @@ int run_declare(const std::string& root, const std::string& table_path, bool jso
     const poniaident::Layout layout = poniaident::detect_layout(root);
     std::string extra_json;
     std::string extra_text;
+    std::vector<std::string> problems;
+    bool complete = true;
 
     if (layout == poniaident::Layout::pegasus) {
         poniaident::PegasusDeclareSummary summary;
@@ -475,6 +477,8 @@ int run_declare(const std::string& root, const std::string& table_path, bool jso
             std::fprintf(stderr, "%s\n", err.c_str());
             return 1;
         }
+        problems = summary.problems;
+        complete = summary.complete;
         extra_text = std::to_string(summary.games) + " games, " + std::to_string(summary.declared) +
                      " declare a core, " + std::to_string(summary.undeclared) + " declare nothing";
         extra_json = "\"games\":" + std::to_string(summary.games) + ",\"declared\":" + std::to_string(summary.declared) +
@@ -491,6 +495,7 @@ int run_declare(const std::string& root, const std::string& table_path, bool jso
             return 1;
         }
         declarations = result.declarations;
+        problems = result.problems;
         std::string tied;
         for (const std::string& tag : result.tied_tags) tied += (tied.empty() ? "" : ",") + tag;
         extra_text = "release " + (result.version_tag.empty() ? std::string("unknown") : result.version_tag) + " (" +
@@ -510,6 +515,10 @@ int run_declare(const std::string& root, const std::string& table_path, bool jso
             if (i) std::printf(",");
             print_declaration_json(declarations[i]);
         }
+        std::printf("],\"complete\":%s,\"problems\":[", complete ? "true" : "false");
+        for (std::size_t i = 0; i < problems.size(); ++i) {
+            std::printf("%s\"%s\"", i ? "," : "", json_escape(problems[i]).c_str());
+        }
         std::printf("]}\n");
         return 0;
     }
@@ -524,6 +533,8 @@ int run_declare(const std::string& root, const std::string& table_path, bool jso
                     d.core.empty() ? "-" : d.core.c_str(), tail.c_str());
     }
     std::printf("\n%zu declarations; %s\n", declarations.size(), extra_text.c_str());
+    if (!complete) std::printf("warning: the folder walk stopped early; the list above is partial\n");
+    for (const std::string& problem : problems) std::printf("warning: %s\n", problem.c_str());
     return 0;
 }
 
@@ -574,10 +585,13 @@ int run_platform(const std::string& target, const std::string& index_path, const
                     kVersion, index.size(), load_millis, millis);
         for (std::size_t i = 0; i < names.size(); ++i) {
             const poniaident::Platform& a = *answers[i];
-            std::printf("%s{\"romset\":\"%s\",\"platform\":\"%s\",\"bucket\":\"%s\",\"sourcefile\":\"%s\",\"coarse\":%s}",
+            std::printf("%s{\"romset\":\"%s\",\"platform\":\"%s\",\"bucket\":\"%s\",\"system\":\"%s\",\"sourcefile\":\"%s\","
+                        "\"coarse\":%s,\"cores\":[",
                         i ? "," : "", json_escape(poniaident::romset_name(names[i])).c_str(),
-                        json_escape(a.platform).c_str(), a.bucket.c_str(), json_escape(a.sourcefile).c_str(),
-                        a.coarse ? "true" : "false");
+                        json_escape(a.platform).c_str(), a.bucket.c_str(), json_escape(a.system).c_str(),
+                        json_escape(a.sourcefile).c_str(), a.coarse ? "true" : "false");
+            for (std::size_t c = 0; c < a.cores.size(); ++c) std::printf("%s\"%s\"", c ? "," : "", a.cores[c].c_str());
+            std::printf("]}");
         }
         std::printf("],\"buckets\":{");
         bool first = true;
@@ -589,11 +603,15 @@ int run_platform(const std::string& target, const std::string& index_path, const
         return 0;
     }
 
-    std::printf("%-28s %-10s %s\n", "ROMSET", "BUCKET", "PLATFORM");
+    std::printf("%-28s %-10s %-30s %s\n", "ROMSET", "BUCKET", "PLATFORM", "CORES (try in order)");
     for (std::size_t i = 0; i < names.size(); ++i) {
         const poniaident::Platform& a = *answers[i];
-        std::printf("%-28s %-10s %s%s\n", poniaident::romset_name(names[i]).c_str(), a.bucket.c_str(),
-                    a.platform.empty() ? "-" : a.platform.c_str(), a.coarse ? " (coarse)" : "");
+        std::string platform = a.platform.empty() ? "-" : a.platform;
+        if (a.coarse) platform += " (coarse)";
+        std::string cores;
+        for (const std::string& core : a.cores) cores += (cores.empty() ? "" : ",") + core;
+        std::printf("%-28s %-10s %-30s %s\n", poniaident::romset_name(names[i]).c_str(), a.bucket.c_str(),
+                    platform.c_str(), cores.empty() ? "-" : cores.c_str());
     }
     std::printf("\n%zu archives looked up in %.3f ms; index of %zu romsets loaded in %.3f ms:", names.size(), millis,
                 index.size(), load_millis);
@@ -729,7 +747,6 @@ int main(int argc, char** argv) {
             if (table_path.empty()) table_path = find_default_file(argv[0], "emuelec_systems.tsv");
             return run_declare(target, table_path, json);
         }
-        if (index_path.empty()) index_path = find_default_file(argv[0], "romset_to_sourcefile.pidx");
         if (index_path.empty()) index_path = find_default_file(argv[0], "romset_to_sourcefile.pidx");
         if (index_path.empty()) index_path = find_default_file(argv[0], "romset_to_sourcefile.tsv");
         if (index_path.empty()) {

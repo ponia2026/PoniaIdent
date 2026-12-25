@@ -38,10 +38,14 @@ struct PegasusDeclareSummary {
     std::size_t games = 0;       // game entries read
     std::size_t declared = 0;    // entries that name a core
     std::size_t undeclared = 0;  // entries with no launch at either level
+    std::size_t unreadable = 0;  // metadata files found but not read
+    bool complete = true;        // false when the folder walk stopped before the end
+    std::vector<std::string> problems;  // one line per unreadable file or interrupted walk
 };
 
 // One Declaration per game file that names a launch core (the game's own launch wins over the
-// collection's). False (with `error`) when `root` holds no metadata.pegasus.txt.
+// collection's). False (with `error`) when `root` holds no readable metadata.pegasus.txt. A true
+// result can still be partial: check `summary.complete` and `summary.problems`.
 bool declare_pegasus(const std::string& root, std::vector<Declaration>& out, PegasusDeclareSummary& summary,
                      std::string& error);
 
@@ -87,6 +91,7 @@ struct EmuelecResult {
     std::string confidence = "low";         // medium when one release fits best, low when several tie
     std::vector<std::string> ignored;       // folders that are no system of any release
     std::vector<Declaration> declarations;  // one per known system folder, plus gamelist overrides
+    std::vector<std::string> problems;      // files that exist but could not be read
 };
 
 // Matches the first-level folder names of `root` against the table. A folder counts only if some
