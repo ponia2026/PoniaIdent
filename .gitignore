@@ -21,6 +21,8 @@ Thumbs.db
 # MANIFEST.json stays tracked on purpose: it pins the inputs, sizes and hashes of what was built.
 dat/*
 !dat/MANIFEST.json
-# The L1 index holds only romset -> driver file facts, so it is tracked.
+# The L1 index holds only romset -> driver file facts, so its text form is tracked. The binary
+# .pidx is built from it (poniaident platform --write-index) and stays out like other build output.
 !dat/index/
+dat/index/*
 !dat/index/*.tsv
