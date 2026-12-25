@@ -58,6 +58,8 @@ void print_usage() {
         "  --json        machine readable output for other programs\n"
         "  --index <f>   L1 index, text or .pidx; default romset_to_sourcefile.pidx or .tsv next to the program\n"
         "  --write-index <f>  platform: also write the loaded index as a binary .pidx file\n"
+        "  --deps <f>    platform: romset dependencies (romset<TAB>dependency<TAB>kind); a .tsv index\n"
+        "                picks up romset_dependencies.tsv next to it, a .pidx carries its own\n"
         "  --table <f>   EmuELEC system table; default emuelec_systems.tsv next to the program\n"
         "  --ndjson      one JSON object per line, written folder by folder as the scan\n"
         "                goes (header, archive, folder, skipped, summary lines)\n"
@@ -590,13 +592,20 @@ int run_declare(const std::string& root, const std::string& table_path, bool jso
 }
 
 // L1: the platform of every archive under `target`, from file names only.
-int run_platform(const std::string& target, const std::string& index_path, const std::string& write_path, bool json) {
+int run_platform(const std::string& target, const std::string& index_path, const std::vector<std::string>& deps_paths,
+                 const std::string& write_path, bool json) {
     poniaident::PlatformIndex index;
     std::string err;
     const auto load_started = std::chrono::steady_clock::now();
     if (!index.load_file(index_path, err)) {
         std::fprintf(stderr, "cannot load platform index: %s\n", err.c_str());
         return 1;
+    }
+    for (const std::string& deps_path : deps_paths) {
+        if (!index.load_dependencies_tsv(deps_path, err)) {
+            std::fprintf(stderr, "cannot load dependencies: %s\n", err.c_str());
+            return 1;
+        }
     }
     const double load_millis =
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - load_started).count();
@@ -632,8 +641,9 @@ int run_platform(const std::string& target, const std::string& index_path, const
     for (const poniaident::Platform* answer : answers) ++by_bucket[answer->bucket];
 
     if (json) {
-        std::printf("{\"tool\":\"poniaident\",\"version\":\"%s\",\"index_size\":%zu,\"load_ms\":%.3f,\"lookup_ms\":%.3f,\"archives\":[",
-                    kVersion, index.size(), load_millis, millis);
+        std::printf("{\"tool\":\"poniaident\",\"version\":\"%s\",\"index_size\":%zu,\"dependency_count\":%zu,"
+                    "\"load_ms\":%.3f,\"lookup_ms\":%.3f,\"archives\":[",
+                    kVersion, index.size(), index.dependency_count(), load_millis, millis);
         for (std::size_t i = 0; i < names.size(); ++i) {
             const poniaident::Platform& a = *answers[i];
             std::printf("%s{\"romset\":\"%s\",\"platform\":\"%s\",\"bucket\":\"%s\",\"system\":\"%s\",\"sourcefile\":\"%s\","
@@ -642,6 +652,12 @@ int run_platform(const std::string& target, const std::string& index_path, const
                         json_escape(a.platform).c_str(), a.bucket.c_str(), json_escape(a.system).c_str(),
                         json_escape(a.sourcefile).c_str(), a.coarse ? "true" : "false");
             for (std::size_t c = 0; c < a.cores.size(); ++c) std::printf("%s\"%s\"", c ? "," : "", a.cores[c].c_str());
+            std::printf("],\"dependencies\":[");
+            const std::vector<poniaident::Dependency> deps = index.dependencies(names[i]);
+            for (std::size_t d = 0; d < deps.size(); ++d) {
+                std::printf("%s{\"name\":\"%s\",\"kind\":\"%s\"}", d ? "," : "", json_escape(deps[d].name).c_str(),
+                            deps[d].kind.c_str());
+            }
             std::printf("]}");
         }
         std::printf("],\"buckets\":{");
@@ -654,18 +670,22 @@ int run_platform(const std::string& target, const std::string& index_path, const
         return 0;
     }
 
-    std::printf("%-28s %-10s %-30s %s\n", "ROMSET", "BUCKET", "PLATFORM", "CORES (try in order)");
+    std::printf("%-28s %-10s %-30s %-32s %s\n", "ROMSET", "BUCKET", "PLATFORM", "CORES (try in order)", "NEEDS");
     for (std::size_t i = 0; i < names.size(); ++i) {
         const poniaident::Platform& a = *answers[i];
         std::string platform = a.platform.empty() ? "-" : a.platform;
         if (a.coarse) platform += " (coarse)";
         std::string cores;
         for (const std::string& core : a.cores) cores += (cores.empty() ? "" : ",") + core;
-        std::printf("%-28s %-10s %-30s %s\n", poniaident::romset_name(names[i]).c_str(), a.bucket.c_str(),
-                    platform.c_str(), cores.empty() ? "-" : cores.c_str());
+        std::string needs;
+        for (const poniaident::Dependency& dep : index.dependencies(names[i])) {
+            needs += (needs.empty() ? "" : ",") + dep.name + " (" + dep.kind + ")";
+        }
+        std::printf("%-28s %-10s %-30s %-32s %s\n", poniaident::romset_name(names[i]).c_str(), a.bucket.c_str(),
+                    platform.c_str(), cores.empty() ? "-" : cores.c_str(), needs.empty() ? "-" : needs.c_str());
     }
-    std::printf("\n%zu archives looked up in %.3f ms; index of %zu romsets loaded in %.3f ms:", names.size(), millis,
-                index.size(), load_millis);
+    std::printf("\n%zu archives looked up in %.3f ms; index of %zu romsets and %zu dependencies loaded in %.3f ms:",
+                names.size(), millis, index.size(), index.dependency_count(), load_millis);
     for (const auto& item : by_bucket) std::printf(" %s=%zu", item.first.c_str(), item.second);
     std::printf("\n");
     return 0;
@@ -715,6 +735,7 @@ int main(int argc, char** argv) {
     std::string index_path;
     std::string write_index_path;
     std::string table_path;
+    std::vector<std::string> deps_paths;
     std::vector<std::string> dat_paths;
     std::vector<std::string> pack_paths;
     std::vector<std::string> l3_paths;
@@ -761,6 +782,12 @@ int main(int argc, char** argv) {
                 return 2;
             }
             index_path = argv[++i];
+        } else if (arg == "--deps") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "--deps needs a file\n");
+                return 2;
+            }
+            deps_paths.push_back(argv[++i]);
         } else if (arg == "--write-index") {
             if (i + 1 >= argc) {
                 std::fprintf(stderr, "--write-index needs a file\n");
@@ -836,7 +863,15 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "no platform index found next to the program; give --index <file>\n");
             return 2;
         }
-        return run_platform(target, index_path, write_index_path, json);
+        // A text index has its dependencies in a file of their own next to it (a .pidx carries them).
+        const bool text_index = index_path.size() > 4 && index_path.compare(index_path.size() - 4, 4, ".tsv") == 0;
+        if (deps_paths.empty() && text_index) {
+            const std::size_t slash = index_path.find_last_of("/\\");
+            const std::string sibling =
+                (slash == std::string::npos ? std::string() : index_path.substr(0, slash + 1)) + "romset_dependencies.tsv";
+            if (file_exists(sibling)) deps_paths.push_back(sibling);
+        }
+        return run_platform(target, index_path, deps_paths, write_index_path, json);
     }
 
     if (command == "pack") {

@@ -7,6 +7,7 @@ git; dats, packs and real-run data stay out (see `.gitignore`).
 |---|---|---|---|
 | `MANIFEST.json` | yes | inputs, sizes and hashes of the answer pack build | written by `prototype/tools/build_arcade_pack.py` |
 | `index/romset_to_sourcefile.tsv` | yes | L1 index: romset -> MAME driver file, 50,368 lines (MAME 0.289) | `prototype/tools/build_platform_index.py out.tsv mame.xml` |
+| `index/romset_dependencies.tsv` | yes | L1 dependency table: romset -> romsets it needs (parent, bios, device), 31,944 lines (MAME 0.289) | `prototype/tools/build_dependency_index.py out.tsv mame.xml` (devices from `prototype/tools/dependency_devices.txt`) |
 | `index/romset_to_sourcefile.pidx` | no | the same index in binary form, what front ends ship | `poniaident platform <any folder> --index index/romset_to_sourcefile.tsv --write-index index/romset_to_sourcefile.pidx` |
 | `mame.xml` | no | MAME 0.289 `-listxml` output (GPL-2.0-or-later) | run `mame -listxml > mame.xml` with MAME 0.289 |
 | `versions/mame2003-plus.xml` | no | MAME 2003-Plus list (CC BY-SA 4.0) | `metadat/mame/MAME 2003-Plus XML.xml` in https://github.com/libretro/libretro-database |

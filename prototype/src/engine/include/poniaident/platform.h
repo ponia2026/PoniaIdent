@@ -46,14 +46,26 @@ Platform platform_from_sourcefile(const std::string& sourcefile);
 // searched in place. The binary form is what a front end should ship.
 //
 // Binary layout, all integers little endian:
-//   "PIDX" | u32 version (1) | u32 driver_count | u32 set_count | u32 driver_bytes | u32 name_bytes
+//   "PIDX" | u32 version (2) | u32 driver_count | u32 set_count | u32 driver_bytes | u32 name_bytes
 //   drivers : driver_count x { u16 length, driver file bytes }
 //   offsets : set_count x u32, each the start of a record inside the name block
-//   names   : records { u8 length, romset bytes, u16 driver id }, strictly sorted by romset bytes
-// Many romsets share one driver, so the driver text is stored once and each romset keeps a number.
-// A file whose records are out of order or repeated is refused, since the lookup is a binary search.
+//   names   : records, strictly sorted by romset bytes:
+//             { u8 length, romset bytes, u16 driver id, u8 dependency count,
+//               count x { u8 kind (1 parent, 2 bios, 3 device), u32 index of that romset's record } }
+// Many romsets share one driver, so the driver text is stored once and each romset keeps a number;
+// a dependency points at another record, so its name is stored once too. Version 1 files (records
+// without the dependency part) are still read. A file whose records are out of order or repeated,
+// or whose dependencies point nowhere, is refused, since the lookup is a binary search.
 //
-// Once loaded the index is read only: any number of threads may call classify() at the same time.
+// Once loaded the index is read only: any number of threads may call classify() and
+// dependencies() at the same time.
+struct Dependency {
+    std::string name;  // the other romset, e.g. "neogeo"
+    // parent: the set this one is a clone of; bios: a shared set further up (neogeo, pgm);
+    // device: a device whose roms live in a zip of its own (namcoc76, qsound_hle).
+    std::string kind;
+};
+
 class PlatformIndex {
 public:
     // Reads lines of `<romset><TAB><driver source file>`; blank lines and `#` comments are skipped.
@@ -72,7 +84,9 @@ public:
     // Picks the form by the first bytes of the file.
     bool load_file(const std::string& path, std::string& error);
 
-    // Serializes to the binary form. Romsets are sorted; names longer than 255 bytes are skipped.
+    // Serializes to the binary form (version 2), dependencies included. Romsets are sorted; names
+    // longer than 255 bytes are skipped, and so is a dependency on a romset the index does not
+    // hold, or beyond 255 dependencies for one romset.
     std::string to_binary() const;
     bool save_binary(const std::string& path, std::string& error) const;
 
@@ -86,19 +100,39 @@ public:
     // an unknown romset gets a shared "unknown" entry.
     const Platform& classify(const std::string& name_or_path) const;
 
+    // The other romsets this one needs to start, from names only: what a front end looks for
+    // next to the game, in a bios folder or elsewhere in the collection before launching it.
+    // Parents first, then bioses, then devices. Empty for an unknown romset or one that stands
+    // alone. Never opens an archive.
+    std::vector<Dependency> dependencies(const std::string& name_or_path) const;
+
+    // Lines of `<romset><TAB><dependency><TAB><kind>` (kind: parent, bios or device), as written
+    // by tools/build_dependency_index.py. Adds to what is loaded, binary index included; a
+    // dependency already known for a romset is not added twice. Returns the lines added.
+    std::size_t load_dependencies_text(const std::string& text);
+    bool load_dependencies_tsv(const std::string& path, std::string& error);
+    // Dependencies known in all, for every romset together.
+    std::size_t dependency_count() const;
+
 private:
     std::uint16_t intern(const std::string& sourcefile);
     bool find_id(const char* name, std::size_t length, std::uint16_t& id) const;
+    bool find_record(const char* name, std::size_t length, std::size_t& record) const;
+    std::string record_name(std::size_t index) const;
 
     std::vector<Platform> drivers_;                       // one per distinct driver file
     std::unordered_map<std::string, std::uint16_t> driver_ids_;
     std::unordered_map<std::string, std::uint16_t> id_by_set_;  // text form
+    // Dependencies loaded as text (on a text index, or on top of a binary one): romset -> (kind, name).
+    std::unordered_map<std::string, std::vector<std::pair<std::uint8_t, std::string>>> extra_deps_;
 
     bool binary_ = false;
+    std::uint32_t version_ = 0;         // binary layout version of blob_
     std::vector<unsigned char> blob_;   // the whole binary file
     std::size_t offsets_at_ = 0;        // start of the offset table inside blob_
     std::size_t names_at_ = 0;          // start of the name block inside blob_
     std::size_t set_count_ = 0;
+    std::size_t binary_deps_ = 0;       // dependencies stored in blob_
 };
 
 }  // namespace poniaident

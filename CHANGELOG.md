@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- L1 dependencies: `PlatformIndex::dependencies(name)` names the other romsets a romset needs to start (parent,
+  bios, device: `primglex` -> `namcoc76`, `mslug` -> `neogeo`), from the name alone, so a front end can find a set kept
+  in another folder before launching. The table (`dat/index/romset_dependencies.tsv`, 31,944 lines from MAME 0.289,
+  built by `tools/build_dependency_index.py`) keeps only devices from a reviewed list, so sound chips and cpu microcode
+  add no noise. It is packed into the `.pidx`, now format version 2 (about 1.2 MB); version 1 files are still read,
+  but an older engine cannot read version 2. CLI: `platform` shows and outputs dependencies; `--deps` loads more.
 - L3 without R2: `schema/l3-export-v1.json` and `schema/README.md` define the raw export the ingest side serves
   (`GET /v1/export?day=`) and its withdrawal list (`GET /v1/revoked`). `tools/l3_pull.py` pulls them,
   `tools/l3_archive.py` keeps a private month by month archive in step with them (recent days follow the server,

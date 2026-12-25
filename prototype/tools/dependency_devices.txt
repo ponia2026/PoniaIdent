@@ -1,0 +1,23 @@
+# Devices whose roms a game needs from a zip of their own, named after the device.
+# build_dependency_index.py lists a device as a dependency only when it is in this file AND the
+# dat gives it roms that are dumped and not optional. Most devices with roms (sound chips such as
+# ym2413, cpu microcode) are never a separate file in a collection, so listing every device_ref
+# would only add noise. Extend this list from real "missing file" reports (L3), one name per line.
+
+# Namco custom MCUs
+namcoc65
+namcoc68
+namcoc69
+namcoc70
+namcoc74
+namcoc75
+namcoc76
+
+# Capcom QSound
+qsound
+qsound_hle
+
+# Sega boards and I/O
+segabill
+jvs13551
+mie

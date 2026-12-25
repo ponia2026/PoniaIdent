@@ -31,6 +31,7 @@ How a front end calls all of this: [`INTEGRATION.md`](INTEGRATION.md).
 | File | Content | Source | License of the source |
 |---|---|---|---|
 | `romset_to_sourcefile.tsv` / `.pidx` | romset name -> MAME driver file (`sf2ce` -> `capcom/cps1.cpp`) | `mame -listxml`, MAME 0.289 | GPL-2.0-or-later (BSD-3-Clause for parts) |
+| `romset_dependencies.tsv` (packed into the `.pidx`) | romset name -> the romsets it needs (`primglex` -> `namcoc76`, `mslug` -> `neogeo`), with a kind | `mame -listxml`, MAME 0.289 (`cloneof`, `romof`, `device_ref`) | GPL-2.0-or-later (BSD-3-Clause for parts) |
 | `emuelec_systems.tsv` | system names and core lists per EmuELEC release | upstream `es_systems.cfg` (v3.9 to v4.7) / `es_systems.json` (v4.8), under `packages/sx05re/emuelec-emulationstation/config/` at each tag | GPL-2.0-or-later (EmuELEC original files, per the EmuELEC README); see §6.1 for the distribution's extra terms |
 
 Both files hold facts only: names, file paths and core names. They hold **no ROM lists, no

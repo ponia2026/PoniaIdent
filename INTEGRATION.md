@@ -81,7 +81,28 @@ const poniaident::Platform& p = index.classify("/storage/roms/arcade/sf2ce.zip")
 // p.system     hardware family in the L2 vocabulary ("cps1", "sega-system16"; the driver stem otherwise)
 // p.platform   driver folder and file ("capcom/cps1"); p.coarse = the driver says little (misc, devices)
 // p.cores      cores to try, best first: e.g. {"fbneo", "mame2003_plus", "mame2010"}
+
+for (const poniaident::Dependency& d : index.dependencies("/storage/roms/MAME SPO/primglex.zip")) {
+    // d.name "namcoc76", d.kind "device": find namcoc76.zip / .7z before launching (see below)
+}
 ```
+
+**Dependencies: the other romsets a game needs.** A game that is complete on its own can still refuse to start
+because a set it relies on is elsewhere: `primglex` needs the device set `namcoc76`, `mslug` the bios `neogeo`, a split
+clone its parent. Collections sorted by genre keep such a set in one folder only. `dependencies(name)` answers from the
+name alone, parents first, then bioses, then devices:
+
+| kind | from the dat | example |
+|---|---|---|
+| `parent` | `cloneof` | `wofa` → `wof` |
+| `bios` | further up the `romof` chain | `mslug` → `neogeo` |
+| `device` | `device_ref` to a device whose roms are a zip of their own, from a short reviewed list (`prototype/tools/dependency_devices.txt`) | `primglex` → `namcoc76`, `wofa` → `qsound_hle` |
+
+Before launching, look for `<name>.zip` / `.7z` (file names only, no archive is opened): next to the game, in the bios
+folder, then in the other folders of the same collection root one level down; cache that last listing per root. Make
+what you find visible to the core the way the bios folder already is. When a dependency is nowhere, say so by name
+("needs namcoc76") instead of a general "this version does not match". Sound chips and cpu microcode with roms of their
+own (ym2413 and the like) are left out on purpose: no collection has them as separate files.
 
 - `classify` returns a reference **owned by the index**. It stays valid while the index lives and is not reloaded; copy
   the `Platform` if you keep it longer. After loading, the index is read only: any number of threads may call
@@ -89,8 +110,14 @@ const poniaident::Platform& p = index.classify("/storage/roms/arcade/sf2ce.zip")
 - `p.cores` is a **starting order from platform rules, not a verification**. Drop the cores your build does not have,
   launch the first, and fall back to the next on failure (see "Turning answers into behavior").
 - A damaged, foreign or unsorted `.pidx` is refused as a whole (`load_binary*` returns false, the index stays empty).
-- Getting the file: `poniaident platform <any folder> --index dat/index/romset_to_sourcefile.tsv --write-index romset_to_sourcefile.pidx`.
-  The `.tsv` is tracked in this repository; the `.pidx` is a build product.
+- Getting the file: `poniaident platform <any folder> --index dat/index/romset_to_sourcefile.tsv --write-index romset_to_sourcefile.pidx`
+  (the dependency table `dat/index/romset_dependencies.tsv` next to it is picked up and packed in). Both `.tsv` files
+  are tracked in this repository; the `.pidx` is a build product. It is format version 2 since dependencies were
+  added (about 1.2 MB): **an engine older than this cannot read it**, so update the engine before shipping a new
+  `.pidx`. A version 2 engine still reads version 1 files (no dependencies).
+- FBNeo's own dependencies (its `romof` chain) can be built with `tools/build_dependency_index.py` from the FBNeo dat
+  into a separate file and loaded on top with `load_dependencies_tsv` (CLI `--deps`). That file is never part of this
+  repository; whether a product carries it is the product's decision (FBNeo's terms are non-commercial).
 - Coverage: about 93% of a typical arcade collection. The rest comes back `unknown` (see `Migration.md` §7).
 
 ## L0: what the front end declares

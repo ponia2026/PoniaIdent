@@ -97,6 +97,7 @@ if(PONIAIDENT_BUILD_TESTS AND PONIAIDENT_BUILD_CLI)
   find_package(Python3 COMPONENTS Interpreter QUIET)
   if(Python3_Interpreter_FOUND)
     add_test(NAME l3_tools COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_l3_tools.py)
+    add_test(NAME index_tools COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_index_tools.py)
     add_test(NAME cli_unicode
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_unicode_check.py
                      $<TARGET_FILE:poniaident_cli>)
