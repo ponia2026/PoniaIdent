@@ -332,14 +332,14 @@ const std::vector<std::string>& archives_near(const std::string& archive) {
 std::string json_dependencies(const std::vector<poniaident::Dependency>& deps,
                               const poniaident::Identification& result) {
     if (deps.empty()) return "[]";
-    const std::vector<std::string>& near = archives_near(result.path);
+    const std::vector<std::string>& nearby = archives_near(result.path);
     const poniaident::Candidate* best = result.candidates.empty() ? nullptr : &result.candidates.front();
     const bool complete_as_itself =
         best && best->name_match && best->missing.empty() && !best->split_package && best->needs.empty();
     std::string out = "[";
     for (std::size_t i = 0; i < deps.size(); ++i) {
         const poniaident::Dependency& dep = deps[i];
-        const bool found = std::binary_search(near.begin(), near.end(), dep.name);
+        const bool found = std::binary_search(nearby.begin(), nearby.end(), dep.name);
         const char* needed = found || complete_as_itself ? "no" : (dep.kind == "bios" ? "likely" : "maybe");
         out += std::string(i ? "," : "") + "{\"name\":\"" + json_escape(dep.name) + "\",\"kind\":\"" + dep.kind +
                "\",\"found\":" + (found ? "true" : "false") + ",\"needed\":\"" + needed + "\"}";
