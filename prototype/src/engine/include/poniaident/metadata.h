@@ -52,4 +52,36 @@ MetadataCores metadata_cores(const MetadataFields& collection, const MetadataFie
 // One x-core-tested line in the form metadata_cores reads.
 std::string tested_line(const TestedCore& run, const std::string& date);
 
+// A new value for x-core-tested: `current` (the field as it is, lines joined by '\n') with `runs`
+// written in. A run replaces the lines of the same core on the same build (the latest run is the
+// one that counts there); every other line, readable or not, is kept as written. `date` goes on
+// each new line (YYYY-MM-DD, or empty).
+std::string merge_tested(const std::string& current, const std::vector<TestedCore>& runs, const std::string& date);
+
+// ---- Reading a whole file --------------------------------------------------------------------
+
+struct MetadataGame {
+    MetadataFields fields;           // every key of the game block, x- keys included
+    std::vector<std::string> files;  // file / files, as written (relative to the file's folder)
+    std::size_t collection = 0;      // index into MetadataFile::collections
+};
+
+struct MetadataFile {
+    bool has_generator = false;
+    GeneratorMark generator;
+    std::vector<MetadataFields> collections;  // one per collection block (at least one when games exist)
+    std::vector<MetadataGame> games;
+};
+
+// Parses the text of a metadata.ponia.txt (or metadata.pegasus.txt): Pegasus syntax, keys lower
+// case, continuation lines joined by '\n', a leading "- " of a file list dropped.
+void read_metadata(const std::string& text, MetadataFile& out);
+
+// Whether the program `app` may rewrite the file entirely (METADATA.md, section 2): only when its
+// generator line names that program. Otherwise it may only change x-core-tested and x-core.
+bool may_rewrite(const MetadataFile& file, const std::string& app);
+
+// The core evidence of every game of a parsed file, one entry per game in file order.
+std::vector<MetadataCores> metadata_cores(const MetadataFile& file);
+
 }  // namespace poniaident

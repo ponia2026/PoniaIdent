@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.0-rc9
+
+- gamelist.xml: `<path>` and `<core>` are decoded as XML (named entities, numeric references, CDATA). A game whose
+  path holds `&` was missed before and lost its own `<core>`. `xml_text()` (`declaration.h`) is the decoder, for
+  front ends that match gamelist paths themselves.
+- The command line reads the `metadata.ponia.txt` in each archive's folder (`resolve`, and the `resolution` of
+  `scan` / `identify`): `x-core` / `x-core-default` are L0, `x-core-tested` is L3 for that game. `--no-metadata`
+  turns it off. A choice for the game wins over a `--pegasus-root` declaration; a default only fills in.
+- `METADATA.md` section 5: what counts as an `ok` run, a `fails` run, and what is not written at all; the same rule
+  for `x-core-tested` and for `dat/l3/l3_results.tsv`. A writer keeps one line per core and build (the latest).
+- `metadata.h`: `read_metadata()` parses a whole file, `metadata_cores(file)` gives every game's evidence,
+  `may_rewrite()` applies the ownership rule, `merge_tested()` writes runs in and keeps everyone else's lines.
+- `dependencies.h`: `dependency_needs()` (`found`, `needed` no / likely / maybe) and `archives_near()` move from the
+  command line into the library, so a front end gets the same answer as the JSON.
+- `build_target()` (`core_choice.h`): the target name of the build being compiled.
+
 ## 1.0.0-rc8
 
 - `METADATA.md`: PoniaIdent now defines the core fields of the Ponia metadata file for every program that writes

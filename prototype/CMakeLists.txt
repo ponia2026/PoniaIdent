@@ -26,6 +26,7 @@ add_library(poniaident STATIC
   src/engine/l3.cpp
   src/engine/resolve.cpp
   src/engine/metadata.cpp
+  src/engine/dependencies.cpp
 )
 target_include_directories(poniaident
   PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/include
@@ -89,7 +90,7 @@ if(PONIAIDENT_BUILD_TESTS AND PONIAIDENT_BUILD_CLI)
     add_test(NAME smoke
              COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.sh $<TARGET_FILE:poniaident_cli>)
   endif()
-  foreach(name pack_memory collection platform declaration l3 resolve metadata unicode_path)
+  foreach(name pack_memory collection platform declaration l3 resolve metadata dependencies unicode_path)
     add_executable(${name}_test tests/${name}_test.cpp)
     target_link_libraries(${name}_test PRIVATE poniaident)
     poniaident_executable(${name}_test)

@@ -103,4 +103,9 @@ bool declare_emuelec(const std::string& root, const EmuelecTable& table, Emuelec
 // already hold the folder list.
 EmuelecResult rank_emuelec(const std::vector<std::string>& folder_names, const EmuelecTable& table);
 
+// The text of an XML element as written in a gamelist.xml, decoded: the five named entities
+// (&amp; &lt; &gt; &quot; &apos;), numeric references (&#38; &#x26;) and CDATA sections. Anything
+// else is kept as written. A front end that reads gamelist paths itself decodes them the same way.
+std::string xml_text(const std::string& text);
+
 }  // namespace poniaident

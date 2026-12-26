@@ -158,7 +158,9 @@ int main() {
         list << "<gameList><game><path>./sf2.zip</path><name>SF2</name><core>fbneo</core></game>"
                 "<game/>"
                 "<game id=\"7\" source=\"x\">\n  <path>./ffight.zip</path>\n  <core>mame2010</core>\n</game>"
-                "<game><path>./other.zip</path></game></gameList>";
+                "<game><path>./other.zip</path></game>"
+                "<game><path>./Tom &amp; Jerry &#40;J&#x29;.zip</path><core>&lt;fbneo&gt;</core></game>"
+                "<game><path><![CDATA[./a&b.zip]]></path><core>mame2003_plus</core></game></gameList>";
     }
     poniaident::EmuelecResult result;
     check(poniaident::declare_emuelec(drive.string(), table, result, error), "emuelec drive reads");
@@ -170,6 +172,12 @@ int main() {
     const poniaident::Declaration* with_attributes = find(result.declarations, "arcade", "arcade/ffight.zip");
     check(with_attributes && with_attributes->core == "mame2010",
           "a <game> tag with attributes, after an empty <game/>, is still read");
+    const poniaident::Declaration* escaped = find(result.declarations, "arcade", "arcade/Tom & Jerry (J).zip");
+    check(escaped && escaped->core == "<fbneo>", "entities in <path> and <core> are decoded");
+    const poniaident::Declaration* cdata = find(result.declarations, "arcade", "arcade/a&b.zip");
+    check(cdata && cdata->core == "mame2003_plus", "a CDATA path is read as written");
+    check(poniaident::xml_text("a &unknown; b & c") == "a &unknown; b & c", "what is not an entity is kept");
+    check(poniaident::xml_text("&#x4E2D;&#25991;") == "\xE4\xB8\xAD\xE6\x96\x87", "numeric references become UTF-8");
     check(result.problems.empty(), "readable gamelists report no problem");
     check(find(result.declarations, "nes") != nullptr, "system level answers are kept next to overrides");
 

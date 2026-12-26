@@ -73,14 +73,18 @@ confidence separates them: 152 of 157 `high` answers were right, 29 of 35 `mediu
 single games of drivers full MAME does not start; that is what L3 is for.
 
 **From a Ponia metadata file.** A front end that reads `metadata.ponia.txt` (PoniaEmu) gets L0 and this game's
-own runs from `metadata_cores()` (`<poniaident/metadata.h>`, fields as in [`METADATA.md`](METADATA.md)): pass the
-collection block's and the game's fields and whether the file has a `generator` line, then set
-`in.declaration = &cores.declaration` (when `cores.declared`) and `in.tested = cores.tested`. `x-core` of a file
-with a generator line is pinned, `x-core-default` (and `x-core` of an older file) is a default, `x-core-tested` is
-L3 for this game, read for the build: use `max_layer = L3` to include it. `find_generator()` and `generator_line()`
-read and write the `generator` line; rewrite only files your program wrote.
+own runs from `metadata.h` (fields as in [`METADATA.md`](METADATA.md)): `read_metadata(text, file)` parses the
+file, `metadata_cores(file)` gives every game's evidence; set `in.declaration = &cores.declaration` (when
+`cores.declared`) and `in.tested = cores.tested`. `x-core` of a file with a generator line is pinned,
+`x-core-default` (and `x-core` of an older file) is a default, `x-core-tested` is L3 for this game, read for the
+build: use `max_layer = L3` to include it. When writing: `may_rewrite(file, "PoniaEmu")` says whether the whole file
+is yours to rewrite (older PoniaEmu conversions have no generator line, so they are not); otherwise change only
+`x-core-tested`, with `merge_tested()`, which keeps everyone else's lines. `build_target()` (`core_choice.h`) gives
+the `--target` name of the build being compiled; pass your own when it is wrong (a 32-bit build on a 64-bit system).
 
 The command line does the same: `poniaident resolve <folder|archive> --pegasus-root <root> --max-layer 1 --json`.
+It also reads the `metadata.ponia.txt` in each archive's folder (`--no-metadata` to skip it); its runs count at
+`--max-layer 3`.
 Without `--target` it answers for a 64-bit build; `--no-full-mame` when the build does not ship full MAME. The rules
 are the same on every build, 32-bit ones included: full MAME is left out only when the build does not ship it, and
 how it runs on a build is what that build's L3 runs say.
@@ -180,7 +184,14 @@ name alone, parents first, then bioses, then devices:
 Before launching, look for `<name>.zip` / `.7z` (file names only, no archive is opened): next to the game, in the bios
 folder, then in the other folders of the same collection root one level down; cache that last listing per root. Make
 what you find visible to the core the way the bios folder already is. When a dependency is nowhere, say so by name
-("needs namcoc76") instead of a general "this version does not match". Sound chips and cpu microcode with roms of their
+("needs namcoc76") instead of a general "this version does not match".
+
+How much a missing one matters is `dependency_needs(deps, nearby, identification)` (`<poniaident/dependencies.h>`),
+the same rule the command line JSON uses: `nearby` is the sorted romset names of the archives you found (your own
+search, bios folder included; `archives_near(archive)` is the command line's default: own folder plus the folders next
+to it), `identification` the L2 answer or null. Each result has `found` and `needed`: `no` (found, or L2 saw the archive
+complete as itself), `likely` (a bios that is nowhere: name it), `maybe` (a parent or device that is nowhere: name it
+only when the game does not start). Sound chips and cpu microcode with roms of their
 own (ym2413 and the like) are left out on purpose: no collection has them as separate files.
 
 - `classify` returns a reference **owned by the index**. It stays valid while the index lives and is not reloaded; copy
@@ -237,7 +248,9 @@ reverse: no single answer).
   and the user's choice in `es_settings.cfg`. They are stronger than any fingerprint; reading them is not implemented
   yet, so until then the fingerprint is the answer. The fingerprint table is meant for looking at someone else's drive.
 - A per-game `<core>` in a `gamelist.xml` next to the roms is read (`high`). EmulationStation often keeps gamelists
-  under `~/.emulationstation/gamelists/` instead; those are not looked at.
+  under `~/.emulationstation/gamelists/` instead; those are not looked at. `<path>` and `<core>` are decoded as XML
+  (`&amp;`, numeric references, CDATA); a front end that matches gamelist paths itself decodes them with `xml_text()`
+  (`declaration.h`) so both sides find the same game.
 
 ## Turning answers into behavior
 
@@ -372,7 +385,8 @@ core names), not sentences; their `problems` lists and every `err` string are En
 
 `--target <name>` sets the build target for L2 core choice; `--l3 <file>` loads published L3 results for `identify`,
 `scan` and `plan`. Data files (`poniaident.pidb`, `romset_to_sourcefile.pidx`, `emuelec_systems.tsv`,
-`l3_results.tsv`) are looked for in `$PONIA_DAT_DIR`, then next to the program. `platform` walks the folder and every
+`l3_results.tsv`) are looked for in `$PONIA_DAT_DIR`, then next to the program. `resolve`, `scan` and `identify` read the
+`metadata.ponia.txt` next to each archive unless `--no-metadata` is given. `platform` walks the folder and every
 folder below it.
 
 ## Not covered yet

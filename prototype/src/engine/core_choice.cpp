@@ -79,6 +79,24 @@ const char* target_name(Target target) {
     return "android-v7a";
 }
 
+Target build_target() {
+#if defined(__ANDROID__)
+#  if defined(__arm__)
+    return Target::AndroidV7a;
+#  else
+    return Target::AndroidV8a;
+#  endif
+#elif defined(_WIN32)
+    return Target::WindowsX64;
+#elif defined(__aarch64__)
+    return Target::LinuxArm64;
+#elif defined(__arm__)
+    return Target::LinuxArm32;
+#else
+    return Target::LinuxX64;
+#endif
+}
+
 bool parse_target(const std::string& name, Target& out) {
     std::string key;
     for (char c : name) key += (c == '_' ? '-' : static_cast<char>(std::tolower(c)));

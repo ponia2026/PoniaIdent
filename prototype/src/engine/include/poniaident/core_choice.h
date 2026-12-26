@@ -23,6 +23,12 @@ const char* target_name(Target target);
 // out untouched when the name is unknown.
 bool parse_target(const std::string& name, Target& out);
 
+// The target of the program being compiled, from the compiler's own platform macros: Android or
+// not, then the CPU. A front end can use it as the default and still pass its own (a 32-bit build
+// running on a 64-bit system, an unusual port). Platforms outside the list fall back to the
+// closest one (an x86 Android build counts as android-v8a).
+Target build_target();
+
 // The core the front end would launch for a system on a target. Empty when the system has
 // no core there. This mirrors the front end's published system table as data; the engine
 // does not link against, or copy code from, the front end tree.

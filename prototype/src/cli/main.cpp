@@ -7,7 +7,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <map>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -24,7 +26,9 @@
 
 #include "poniaident/collection.h"
 #include "poniaident/declaration.h"
+#include "poniaident/dependencies.h"
 #include "poniaident/l3.h"
+#include "poniaident/metadata.h"
 #include "poniaident/identify.h"
 #include "poniaident/layout.h"
 #include "poniaident/pack.h"
@@ -77,6 +81,8 @@ void print_usage() {
         "  --max-layer <n>     resolve: use no layer above L<n> (0 declaration, 1 name, 2 content, 3 real runs)\n"
         "  --no-full-mame      resolve, and the resolution of scan / identify: the front end does not ship\n"
         "                      the full MAME core\n"
+        "  --no-metadata       resolve, scan, identify: ignore the metadata.ponia.txt next to each archive\n"
+        "                      (by default its x-core / x-core-default are L0 and its x-core-tested is L3)\n"
         "  --all         list every archive, including ones with no match\n"
         "  --system <s>  which dat family this folder is (mame, fbneo), so two dats\n"
         "                that describe the same romset do not fight over it\n",
@@ -258,6 +264,66 @@ struct Declarations {
     }
 };
 
+// The core fields of the metadata.ponia.txt next to each archive (METADATA.md), read once per folder.
+struct MetadataStore {
+    bool enabled = true;
+    struct Folder {
+        std::vector<poniaident::MetadataCores> cores;
+        std::unordered_map<std::string, std::size_t> at;  // comparable full path of a game file
+    };
+    std::unordered_map<std::string, Folder> folders;
+
+    static std::string key_of(const std::filesystem::path& path) {
+        std::error_code ec;
+        std::filesystem::path full = std::filesystem::absolute(path, ec);
+        if (ec) full = path;
+        return comparable_path(full.lexically_normal().generic_string());
+    }
+
+    const poniaident::MetadataCores* find(const std::string& archive) {
+        namespace fs = std::filesystem;
+        if (!enabled) return nullptr;
+        const fs::path folder = fs::path(archive).parent_path();
+        const std::string folder_key = key_of(folder.empty() ? fs::path(".") : folder);
+        auto it = folders.find(folder_key);
+        if (it == folders.end()) {
+            Folder loaded;
+            const fs::path file = (folder.empty() ? fs::path(".") : folder) / "metadata.ponia.txt";
+            std::ifstream stream(file, std::ios::binary);
+            if (stream) {
+                std::ostringstream text;
+                text << stream.rdbuf();
+                poniaident::MetadataFile parsed;
+                poniaident::read_metadata(text.str(), parsed);
+                loaded.cores = poniaident::metadata_cores(parsed);
+                for (std::size_t g = 0; g < parsed.games.size(); ++g) {
+                    for (const std::string& name : parsed.games[g].files) {
+                        const fs::path game = fs::path(name).is_absolute() ? fs::path(name) : file.parent_path() / name;
+                        loaded.at.emplace(key_of(game), g);
+                    }
+                }
+            }
+            it = folders.emplace(folder_key, std::move(loaded)).first;
+        }
+        const auto found = it->second.at.find(key_of(archive));
+        return found == it->second.at.end() ? nullptr : &it->second.cores[found->second];
+    }
+};
+
+// Puts what a metadata file says about a game into the resolve input. A choice for the game
+// (x-core of a file with a generator line) wins over a Pegasus declaration; a default only fills
+// in when there is none. `holder` keeps the declaration alive while `in` points at it.
+void apply_metadata(poniaident::ResolveInput& in, const poniaident::MetadataCores* meta,
+                    poniaident::Declaration& holder) {
+    if (!meta) return;
+    in.tested = meta->tested;
+    if (!meta->declared) return;
+    if (in.declaration && meta->declaration.source != "metadata-game") return;
+    holder = meta->declaration;
+    holder.game = in.path;
+    in.declaration = &holder;
+}
+
 // The members of a Resolution as JSON object members (no braces), shared by `resolve` and the
 // `resolution` object of `scan` / `identify`.
 std::string json_resolution_members(const poniaident::Resolution& r) {
@@ -288,61 +354,27 @@ std::string json_resolution_members(const poniaident::Resolution& r) {
     return out;
 }
 
-// The romset names (lower case, no extension) of the .zip / .7z files a front end would look in
-// for an archive's dependencies: its own folder and every folder next to it under the same
-// collection root. Listings are kept per root.
-const std::vector<std::string>& archives_near(const std::string& archive) {
+// archives_near, kept per folder: a scan asks for the same folder once per archive.
+const std::vector<std::string>& archives_near_cached(const std::string& archive) {
     namespace fs = std::filesystem;
     static std::unordered_map<std::string, std::vector<std::string>> cache;
-    const fs::path folder = fs::path(archive).parent_path();
-    const fs::path root = folder.has_parent_path() ? folder.parent_path() : folder;
-    const std::string key = root.generic_string() + "\n" + folder.generic_string();
+    const std::string key = fs::path(archive).parent_path().generic_string();
     auto found = cache.find(key);
     if (found != cache.end()) return found->second;
-    std::vector<std::string> names;
-    auto add_folder = [&names](const fs::path& dir) {
-        std::error_code ec;
-        for (fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
-             !ec && it != end; it.increment(ec)) {
-            std::error_code type_ec;
-            if (!it->is_regular_file(type_ec)) continue;
-            std::string ext = it->path().extension().string();
-            for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            if (ext == ".zip" || ext == ".7z") names.push_back(poniaident::romset_name(it->path().string()));
-        }
-    };
-    add_folder(folder);
-    std::error_code ec;
-    for (fs::directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
-         !ec && it != end; it.increment(ec)) {
-        std::error_code type_ec;
-        if (it->is_directory(type_ec) && it->path() != folder) add_folder(it->path());
-    }
-    std::sort(names.begin(), names.end());
-    return cache.emplace(key, std::move(names)).first->second;
+    return cache.emplace(key, poniaident::archives_near(archive)).first->second;
 }
 
-// The romsets an archive needs, from the L1 dependency table (by name, not by the dat: a dat of
-// another MAME version files the same roms under other sets). Each says whether a zip of that
-// name is near the archive (`found`) and how much the archive needs it (`needed`):
-//   no      found; or L2 matched the archive under its own name with nothing missing
-//   likely  a bios that is nowhere: games without their bios do not start
-//   maybe   a parent or device that is nowhere: most collections hold merged romsets that carry
-//           those files, so this only matters when the game does not start
+// The romsets an archive needs (dependency_needs) as a JSON array.
 std::string json_dependencies(const std::vector<poniaident::Dependency>& deps,
                               const poniaident::Identification& result) {
     if (deps.empty()) return "[]";
-    const std::vector<std::string>& nearby = archives_near(result.path);
-    const poniaident::Candidate* best = result.candidates.empty() ? nullptr : &result.candidates.front();
-    const bool complete_as_itself =
-        best && best->name_match && best->missing.empty() && !best->split_package && best->needs.empty();
+    const std::vector<poniaident::DependencyNeed> needs =
+        poniaident::dependency_needs(deps, archives_near_cached(result.path), &result);
     std::string out = "[";
-    for (std::size_t i = 0; i < deps.size(); ++i) {
-        const poniaident::Dependency& dep = deps[i];
-        const bool found = std::binary_search(nearby.begin(), nearby.end(), dep.name);
-        const char* needed = found || complete_as_itself ? "no" : (dep.kind == "bios" ? "likely" : "maybe");
-        out += std::string(i ? "," : "") + "{\"name\":\"" + json_escape(dep.name) + "\",\"kind\":\"" + dep.kind +
-               "\",\"found\":" + (found ? "true" : "false") + ",\"needed\":\"" + needed + "\"}";
+    for (std::size_t i = 0; i < needs.size(); ++i) {
+        const poniaident::DependencyNeed& need = needs[i];
+        out += std::string(i ? "," : "") + "{\"name\":\"" + json_escape(need.name) + "\",\"kind\":\"" + need.kind +
+               "\",\"found\":" + (need.found ? "true" : "false") + ",\"needed\":\"" + need.needed + "\"}";
     }
     out += "]";
     return out;
@@ -354,6 +386,7 @@ struct Enrichment {
     const poniaident::PlatformIndex* index = nullptr;
     const Declarations* declarations = nullptr;
     const poniaident::L3Results* l3 = nullptr;
+    MetadataStore* metadata = nullptr;
     poniaident::Target target = poniaident::Target::AndroidV7a;
     bool allow_full_mame = true;
 };
@@ -386,6 +419,8 @@ void print_archive_json(const poniaident::Identification& result, const char* ty
         in.platform = &platform;
         in.identification = &result;
         in.l3 = g_enrich.l3 && !g_enrich.l3->empty() ? g_enrich.l3 : nullptr;
+        poniaident::Declaration from_metadata;
+        if (g_enrich.metadata) apply_metadata(in, g_enrich.metadata->find(result.path), from_metadata);
         const poniaident::Resolution resolution = poniaident::resolve_core(in);
         std::printf(",\"dependencies\":%s,\"resolution\":{%s}",
                     json_dependencies(g_enrich.index->dependencies(result.path), result).c_str(),
@@ -865,6 +900,7 @@ struct ResolveSetup {
     bool no_l3 = false;
     int max_layer = 3;
     bool allow_full_mame = true;
+    bool read_metadata = true;  // metadata.ponia.txt next to each archive
     poniaident::Target target = poniaident::Target::AndroidV8a;
     bool json = false;
 };
@@ -894,6 +930,9 @@ int run_resolve(const std::string& target_path, const char* argv0, const Resolve
         std::fprintf(stderr, "cannot read the Pegasus definitions: %s\n", err.c_str());
         return 1;
     }
+    // L0 and per-game L3: the metadata.ponia.txt next to each archive.
+    MetadataStore metadata;
+    metadata.enabled = setup.read_metadata;
 
     // L1: the romset name index.
     poniaident::PlatformIndex index;
@@ -988,6 +1027,8 @@ int run_resolve(const std::string& target_path, const char* argv0, const Resolve
             }
         }
         if (!l3.empty()) in.l3 = &l3;
+        poniaident::Declaration from_metadata;
+        apply_metadata(in, metadata.find(name), from_metadata);
         answer.resolution = poniaident::resolve_core(in);
         answers.push_back(std::move(answer));
     }
@@ -1085,6 +1126,7 @@ int main(int argc, char** argv) {
     std::string pegasus_root;
     int max_layer = 3;
     bool no_full_mame = false;
+    bool no_metadata = false;
 
     for (int i = 2; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -1107,6 +1149,8 @@ int main(int argc, char** argv) {
             max_layer = value[0] - '0';
         } else if (arg == "--no-full-mame") {
             no_full_mame = true;
+        } else if (arg == "--no-metadata") {
+            no_metadata = true;
         } else if (arg == "--dat") {
             if (i + 1 >= argc) {
                 std::fprintf(stderr, "--dat needs a file\n");
@@ -1218,6 +1262,7 @@ int main(int argc, char** argv) {
         setup.no_l3 = no_l3;
         setup.max_layer = max_layer;
         setup.allow_full_mame = !no_full_mame;
+        setup.read_metadata = !no_metadata;
         // The other commands advise the smallest build; a resolution asks for the build it is for,
         // and a 64-bit one unless told otherwise.
         if (target_given) setup.target = build_target;
@@ -1360,6 +1405,9 @@ int main(int argc, char** argv) {
             }
             g_enrich.declarations = &enrich_declarations;
         }
+        static MetadataStore enrich_metadata;
+        enrich_metadata.enabled = !no_metadata;
+        g_enrich.metadata = &enrich_metadata;
         g_enrich.l3 = &enrich_l3;
         g_enrich.target = build_target;
         g_enrich.allow_full_mame = !no_full_mame;

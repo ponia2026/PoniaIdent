@@ -93,7 +93,74 @@ std::string trim(const std::string& text) {
     return text.substr(begin, end - begin);
 }
 
+// Appends a code point as UTF-8.
+void append_utf8(std::string& out, unsigned long cp) {
+    if (cp < 0x80) {
+        out += static_cast<char>(cp);
+    } else if (cp < 0x800) {
+        out += static_cast<char>(0xC0 | (cp >> 6));
+        out += static_cast<char>(0x80 | (cp & 0x3F));
+    } else if (cp < 0x10000) {
+        out += static_cast<char>(0xE0 | (cp >> 12));
+        out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (cp & 0x3F));
+    } else {
+        out += static_cast<char>(0xF0 | (cp >> 18));
+        out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+        out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (cp & 0x3F));
+    }
+}
+
 }  // namespace
+
+std::string xml_text(const std::string& text) {
+    std::string out;
+    out.reserve(text.size());
+    std::size_t i = 0;
+    while (i < text.size()) {
+        if (text.compare(i, 9, "<![CDATA[") == 0) {
+            const std::size_t end = text.find("]]>", i + 9);
+            if (end != std::string::npos) {
+                out += text.substr(i + 9, end - i - 9);
+                i = end + 3;
+                continue;
+            }
+        }
+        if (text[i] != '&') {
+            out += text[i++];
+            continue;
+        }
+        const std::size_t semi = text.find(';', i + 1);
+        if (semi == std::string::npos || semi - i > 12) {
+            out += text[i++];
+            continue;
+        }
+        const std::string name = text.substr(i + 1, semi - i - 1);
+        bool known = true;
+        if (name == "amp") out += '&';
+        else if (name == "lt") out += '<';
+        else if (name == "gt") out += '>';
+        else if (name == "quot") out += '"';
+        else if (name == "apos") out += '\'';
+        else if (name.size() > 1 && name[0] == '#') {
+            const bool hex = name[1] == 'x' || name[1] == 'X';
+            const std::string digits = name.substr(hex ? 2 : 1);
+            char* stop = nullptr;
+            const unsigned long cp = std::strtoul(digits.c_str(), &stop, hex ? 16 : 10);
+            if (digits.empty() || *stop != '\0' || cp == 0 || cp > 0x10FFFF) known = false;
+            else append_utf8(out, cp);
+        } else {
+            known = false;
+        }
+        if (!known) {
+            out += text[i++];  // not an entity: kept as written
+            continue;
+        }
+        i = semi + 1;
+    }
+    return out;
+}
 
 // ---- Pegasus ---------------------------------------------------------------------------------
 
@@ -285,8 +352,8 @@ bool read_gamelist_overrides(const fs::path& gamelist, const std::string& system
         if (next == 0) break;
         pos = next;
         std::size_t unused = 0;
-        const std::string core = trim(between(block, "core", 0, unused));
-        const std::string path = trim(between(block, "path", 0, unused));
+        const std::string core = trim(xml_text(between(block, "core", 0, unused)));
+        const std::string path = trim(xml_text(between(block, "path", 0, unused)));
         if (core.empty() || path.empty()) continue;
 
         std::string relative = path;

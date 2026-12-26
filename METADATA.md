@@ -50,8 +50,9 @@ Values:
 - `<target>`: `windows-x64`, `linux-x86_64`, `linux-arm64`, `linux-armhf`, `android-v8a`,
   `android-v7a`, as `poniaident --target` spells them.
 - `x-core-tested` keeps failures as well as successes: a core that does not start a game is what moves
-  it back. Several lines for the same core and build add up. A program adds its own lines and leaves
-  the others; it may drop its own older lines for the same core and build.
+  it back. A reader adds up several lines for the same core and build. A writer keeps one line per
+  core and build, the latest run, and leaves every other line as it is (`merge_tested` does this).
+  What counts as `ok` or `fails` is section 5.
 
 ```
 collection: Arcade
@@ -82,3 +83,41 @@ the game and never as a run.
 `x-core-tested` is L3: a front end that wants it calls `resolve_core` with `max_layer = L3`, whether or
 not it loads the results file. A front end shows a run measured elsewhere with its build ("ran on
 windows-x64").
+
+The command line tool reads the `metadata.ponia.txt` in the folder of every archive it resolves
+(`resolve`, and the `resolution` of `scan` / `identify`); `--no-metadata` turns that off. A choice for
+the game (`x-core` of a file with a generator line) wins over a `--pegasus-root` declaration; a default
+only fills in when there is none.
+
+## 5. What counts as a run
+
+The same rule for every program that writes `x-core-tested`, and for the runs in
+`dat/l3/l3_results.tsv`. A run starts one game with one named core, with no fallback to another core,
+and lets it run for a fixed number of frames (30 or more).
+
+| Result | When | Written as |
+|---|---|---|
+| ok | the core accepted the content (its load call succeeded, the core reports the game started) **and** the requested number of frames ran to the end | `ok` |
+| fails | the core refused the content: the load call failed, the core reported missing or wrong files, or it stopped (crashed, exited) before the frames were done | `fails` |
+| no run | the core is not installed or could not be loaded itself; video or audio could not be opened; the person stopped it; the program timed out waiting; the test harness lost track | nothing |
+
+- A run that only reached some frames without the core saying it started is not `ok`: a leftover log
+  line from an earlier run looks the same.
+- Picture and sound are not judged: a black screen with the frames done is still `ok`. Whether a game
+  is good to play is a person's call, written as `x-core` with their confirmation, not as a run.
+- Dependencies a run was given (a bios or parent zip next to the game) are part of the setup, not of
+  the result; a run that fails only because the program did not pass them is not written.
+- A program that tried several cores in a chain writes each core it actually started: the ones that
+  refused as `fails`, the one that ran as `ok`, nothing for the cores after it.
+
+## 6. Functions in `poniaident/metadata.h`
+
+| Function | Use |
+|---|---|
+| `read_metadata(text, file)` | parse a whole file: generator line, collection blocks, games with their fields and files |
+| `metadata_cores(file)` / `metadata_cores(collection, game, has_generator)` | the `ResolveInput` evidence of every game, or of one |
+| `may_rewrite(file, app)` | section 2: whether `app` may rewrite the file entirely |
+| `merge_tested(current, runs, date)` | the new value of `x-core-tested` with this program's runs written in |
+| `find_generator`, `generator_line`, `tested_line` | the single lines, for a writer that builds the file itself |
+
+`build_target()` (`core_choice.h`) gives the `<target>` of the program being compiled.

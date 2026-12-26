@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Ponia
 #include "poniaident/metadata.h"
 
+#include <cctype>
 #include <sstream>
 
 namespace poniaident {
@@ -112,6 +113,97 @@ std::string tested_line(const TestedCore& run, const std::string& date) {
     std::string line = run.core + " " + (run.target.empty() ? std::string("-") : run.target) + (run.ok ? " ok" : " fails");
     if (!date.empty()) line += " " + date;
     return line;
+}
+
+std::string merge_tested(const std::string& current, const std::vector<TestedCore>& runs, const std::string& date) {
+    auto replaced = [&runs](const std::vector<std::string>& parts) {
+        if (parts.size() < 3) return false;
+        const std::string target = parts[1] == "-" ? std::string() : parts[1];
+        for (const TestedCore& run : runs) {
+            if (run.core == parts[0] && run.target == target) return true;
+        }
+        return false;
+    };
+    std::string out;
+    std::istringstream lines(current);
+    std::string line;
+    while (std::getline(lines, line)) {
+        const std::string bare = trim(line);
+        if (bare.empty() || replaced(words(bare))) continue;
+        out += (out.empty() ? "" : "\n") + bare;
+    }
+    for (const TestedCore& run : runs) out += (out.empty() ? "" : "\n") + tested_line(run, date);
+    return out;
+}
+
+void read_metadata(const std::string& text, MetadataFile& out) {
+    out = MetadataFile();
+    out.has_generator = find_generator(text, out.generator);
+    // Indices, not pointers: both vectors grow while the file is read.
+    enum { kNoBlock, kCollection, kGame } current = kNoBlock;
+    std::string key;
+
+    auto add = [&](const std::string& value, bool continuation) {
+        if (current == kNoBlock) return;
+        MetadataGame* game = current == kGame ? &out.games.back() : nullptr;
+        MetadataFields* block = game ? &game->fields : &out.collections.back();
+        if (game && (key == "file" || key == "files")) {
+            std::string file = value;
+            if (file.size() > 2 && file[0] == '-' && (file[1] == ' ' || file[1] == '\t')) file = trim(file.substr(1));
+            if (!file.empty()) game->files.push_back(file);
+        }
+        if (continuation && !block->empty() && block->back().first == key) {
+            std::string& joined = block->back().second;
+            joined += (joined.empty() ? "" : "\n") + value;
+        } else {
+            block->emplace_back(key, value);
+        }
+    };
+
+    std::istringstream stream(text);
+    std::string line;
+    bool first = true;
+    while (std::getline(stream, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (first && line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);
+        first = false;
+        const std::string bare = trim(line);
+        if (bare.empty() || bare[0] == '#') continue;
+        if (line[0] == ' ' || line[0] == '\t') {
+            if (!key.empty()) add(bare, true);
+            continue;
+        }
+        const std::size_t colon = line.find(':');
+        if (colon == std::string::npos) continue;
+        key = trim(line.substr(0, colon));
+        for (char& c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        const std::string value = trim(line.substr(colon + 1));
+        if (key == "collection") {
+            out.collections.emplace_back();
+            current = kCollection;
+        } else if (key == "game") {
+            if (out.collections.empty()) out.collections.emplace_back();
+            out.games.emplace_back();
+            out.games.back().collection = out.collections.size() - 1;
+            current = kGame;
+        }
+        add(value, false);
+    }
+}
+
+bool may_rewrite(const MetadataFile& file, const std::string& app) {
+    return file.has_generator && !app.empty() && file.generator.app == app;
+}
+
+std::vector<MetadataCores> metadata_cores(const MetadataFile& file) {
+    std::vector<MetadataCores> out;
+    static const MetadataFields kNone;
+    for (const MetadataGame& game : file.games) {
+        const MetadataFields& collection =
+            game.collection < file.collections.size() ? file.collections[game.collection] : kNone;
+        out.push_back(metadata_cores(collection, game.fields, file.has_generator));
+    }
+    return out;
 }
 
 }  // namespace poniaident
