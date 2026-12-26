@@ -113,6 +113,55 @@ int main() {
         check(fbneo_here, "a run naming no build counts on every build");
     }
 
+    // ---- Whole file, rewrite rule, merging runs ----
+    {
+        const std::string text =
+            "# Ponia metadata (Pegasus-compatible superset), one file per platform folder\n"
+            "# generator: PoniaMDM 2.1.0 pegasus-convert\n"
+            "collection: Arcade\n"
+            "x-core-default: mamearcade pegasus-collection\n"
+            "\n"
+            "game: Batman Forever\n"
+            "file: batmanfr.zip\n"
+            "x-core-tested:\n"
+            "  mamearcade windows-x64 fails 2026-12-26\n"
+            "  mame2003_plus windows-x64 ok 2026-12-26\n"
+            "\n"
+            "game: Two Files\n"
+            "files:\n"
+            "  - disc1.zip\n"
+            "  - disc2.zip\n"
+            "x-core: fbneo\n";
+        MetadataFile file;
+        read_metadata(text, file);
+        check(file.has_generator && file.generator.app == "PoniaMDM", "the generator line is read");
+        check(file.collections.size() == 1 && file.games.size() == 2, "one collection, two games");
+        check(file.games.size() == 2 && file.games[1].files == std::vector<std::string>({"disc1.zip", "disc2.zip"}),
+              "a file list drops its dashes");
+        const std::vector<MetadataCores> cores = metadata_cores(file);
+        check(cores.size() == 2 && cores[0].declaration.source == "metadata-default" &&
+                  cores[0].declaration.core == "mamearcade" && cores[0].tested.size() == 2,
+              "the first game takes the collection default and its two runs");
+        check(cores.size() == 2 && cores[1].declaration.source == "metadata-game" && cores[1].declaration.core == "fbneo",
+              "x-core of a file with a generator line is a choice for the game");
+        check(may_rewrite(file, "PoniaMDM") && !may_rewrite(file, "PoniaEmu"), "only the generator may rewrite");
+        MetadataFile old;
+        read_metadata("collection: Arcade\ngame: X\nfile: x.zip\nx-core: fbneo\n", old);
+        check(!may_rewrite(old, "PoniaEmu") && metadata_cores(old).size() == 1 &&
+                  metadata_cores(old)[0].declaration.source == "metadata-default",
+              "a file without a generator line is nobody's and its x-core is a default");
+
+        const std::string current = "mamearcade windows-x64 fails 2026-12-01\nfbneo android-v8a ok\nnot a run";
+        TestedCore run;
+        run.core = "mamearcade";
+        run.target = "windows-x64";
+        run.ok = true;
+        check(merge_tested(current, {run}, "2026-12-26") ==
+                  "fbneo android-v8a ok\nnot a run\nmamearcade windows-x64 ok 2026-12-26",
+              "a new run replaces the same core and build, the other lines stay");
+        check(merge_tested("", {run}, "") == "mamearcade windows-x64 ok", "merging into an empty field");
+    }
+
     if (failures == 0) std::printf("metadata_test: ok\n");
     return failures == 0 ? 0 : 1;
 }
