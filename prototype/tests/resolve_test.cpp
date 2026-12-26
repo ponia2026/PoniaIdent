@@ -126,7 +126,12 @@ int main() {
         check(resolve_core(in).core == "fbneo", "no full MAME: the next core");
         in.allow_full_mame = true;
         in.target = Target::AndroidV7a;
-        check(resolve_core(in).core == "fbneo", "full MAME never runs on a 32-bit target");
+        check(resolve_core(in).core == "mamearcade", "a 32-bit build follows the same rules");
+        L3Results failing;
+        failing.load_text("romset\thash_algo\thash\tcore\tok\tfails\ttarget\n"
+                          "pacman\t" + set_algo + "\tolder\tmamearcade\t0\t3\tandroid-v7a\n");
+        in.l3 = &failing;
+        check(resolve_core(in).core == "fbneo", "the build's own runs are what move full MAME back");
     }
 
     // L2 says the files are right, not that the core starts them: it never reorders what L0 and
@@ -294,9 +299,9 @@ int main() {
         in.path = "/roms/pacman.zip";
         in.declaration = &d;
         in.platform = &pacman;
-        in.target = Target::AndroidV7a;
+        in.allow_full_mame = false;
         const Resolution r = resolve_core(in);
-        check(r.core == "fbneo" && has_note(r, "resolve_core_unavailable"), "an impossible declared core is reported");
+        check(r.core == "fbneo" && has_note(r, "resolve_core_unavailable"), "a declared core the build lacks is reported");
     }
 
     if (failures == 0) std::printf("resolve_test: ok\n");

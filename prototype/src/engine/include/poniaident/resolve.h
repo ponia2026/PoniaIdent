@@ -54,18 +54,30 @@ enum class Layer { L0 = 0, L1 = 1, L2 = 2, L3 = 3 };
 // "L0" .. "L3".
 const char* layer_name(Layer layer);
 
+// One real run of this game on a core, as a front end recorded it (the metadata's x-core-tested,
+// see METADATA.md).
+struct TestedCore {
+    std::string core;
+    std::string target;  // the build it ran on (target_name() spelling); empty = not recorded
+    bool ok = false;     // the core started the game and ran it
+};
+
 struct ResolveInput {
     std::string path;  // the archive path, or just its name; L1 and the L3 rollup go by the name
     Target target = Target::AndroidV8a;
     // Use no layer above this one, even when its data is given.
     Layer max_layer = Layer::L3;
-    // The front end ships the full MAME core. It never runs on a 32-bit target, whatever this says.
+    // The front end ships the full MAME core on this build. Nothing else keeps it out: how it runs
+    // on a build (32-bit ones included) is what the build's L3 runs say.
     bool allow_full_mame = true;
     // Each layer's input is optional; a null pointer means the layer has nothing to say.
     const Declaration* declaration = nullptr;       // L0: this game's declaration
     const Platform* platform = nullptr;             // L1: PlatformIndex::classify() of the name
     const Identification* identification = nullptr; // L2: Identifier::identify() of the archive
     const L3Results* l3 = nullptr;                  // L3: dat/l3/l3_results.tsv, read for `target`
+    // L3 for this game alone: its own runs. For a core they cover they replace the results file,
+    // read for `target` the same way (another build's runs only: flagged, never high). Scope "game".
+    std::vector<TestedCore> tested;
 };
 
 struct ResolvedCore {
@@ -79,7 +91,7 @@ struct ResolvedCore {
     std::string l3;         // high | medium | fails; empty = nothing reported
     unsigned l3_ok = 0;     // runs that started
     unsigned l3_fails = 0;  // runs that did not
-    std::string l3_scope;   // exact | rollup
+    std::string l3_scope;   // exact | rollup | game (this game's own runs, ResolveInput::tested)
     std::vector<std::string> l3_targets;  // the builds the runs were on, to show where it was tested
     bool l3_other_target = false;         // none of them is the build asked for
     bool available = false;       // the front end ships this core

@@ -59,8 +59,8 @@ public:
     // Core names implied by the loaded dat files, in load order ("mame2010", "fbneo", ...).
     std::vector<std::string> dats() const;
 
-    // Build target the advice is for: the core a system runs on differs between them
-    // (32-bit ARM runs "mame" as mame2003_plus). Defaults to android-v7a.
+    // Build target the advice is for: L3 results are read for this build (a core built for one
+    // target does not always behave like the same core built for another). Defaults to android-v7a.
     void set_target(Target target);
 
     // Whether the full MAME core ("mamearcade") may be offered. Default false: it is several

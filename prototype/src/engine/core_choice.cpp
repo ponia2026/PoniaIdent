@@ -35,18 +35,6 @@ const SystemDefault kSystemDefaults[] = {
     {"mame", "mame2003_plus"},
 };
 
-struct TargetRule {
-    Target target;
-    const char* system;
-    const char* core;  // "" = the system is not offered on that target
-};
-
-const TargetRule kTargetRules[] = {
-    // 32-bit targets: full MAME does not fit the address space, mame2003_plus is the only MAME.
-    {Target::LinuxArm32, "mame", "mame2003_plus"},
-    {Target::AndroidV7a, "mame", "mame2003_plus"},
-};
-
 struct CoreFacts {
     const char* id;
     bool noncommercial;  // cannot be bundled in the installer, first download only
@@ -107,10 +95,8 @@ bool parse_target(const std::string& name, Target& out) {
 }
 
 std::string default_core_for_system(const std::string& system, Target target) {
+    (void)target;  // every target has the same table today; the parameter keeps room for one that differs
     if (system.empty()) return "";
-    for (const TargetRule& rule : kTargetRules) {
-        if (rule.target == target && system == rule.system) return rule.core;
-    }
     const SystemDefault* row = find_default(system);
     return row ? row->core : "";
 }
@@ -122,7 +108,8 @@ bool core_needs_first_download(const std::string& core) {
     return row && row->noncommercial;
 }
 
-void append_fallbacks(CoreChoice& choice, Target target, std::size_t max_options) {
+void append_fallbacks(CoreChoice& choice, Target target, std::size_t max_options, bool use_full_mame) {
+    (void)target;
     // Without any core context the archive is not known to be an arcade romset at all.
     if (choice.core.empty() && choice.options.empty()) return;
 
@@ -145,11 +132,10 @@ void append_fallbacks(CoreChoice& choice, Target target, std::size_t max_options
     // The collection level answer is itself a guess; list it as the first blind option.
     add_guess(choice.core);
 
-    // Full MAME needs a 64-bit address space, so 32-bit targets never get it as a fallback.
-    const bool narrow = target == Target::LinuxArm32 || target == Target::AndroidV7a;
+    // Full MAME is a fallback only where the front end offers it.
     static const char* const kGeneral[] = {"fbneo", "mame2003_plus", "mame2010", "mamearcade"};
     for (const char* core : kGeneral) {
-        if (narrow && std::string(core) == "mamearcade") continue;
+        if (!use_full_mame && std::string(core) == "mamearcade") continue;
         add_guess(core);
     }
 }

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- `METADATA.md`: PoniaIdent now defines the core fields of the Ponia metadata file for every program that writes
+  or reads them. `x-core` is a core chosen for this game, `x-core-default` the collection's or system's default
+  (with its source), `x-core-tested` this game's real runs, one per line (`<core> <target> ok|fails [<date>]`). A
+  second header line, `# generator: <app> <version> [<mode>]`, names the writer; a program rewrites only its own
+  files and in others only adds runs or a confirmed core. A file without a generator line has its `x-core` read as
+  a default.
+- `poniaident/metadata.h`: `metadata_cores()` turns those fields into `resolve_core` input; `find_generator()` /
+  `generator_line()` read and write the generator line; `tested_line()` writes a run.
+- `ResolveInput::tested` (`TestedCore`): L3 for one game, read for the build like the results file (runs on other
+  builds only are flagged and never `high`); for a core it covers, the results file is not read. Scope `game`.
+  `x-core` of a metadata file is pinned like a game-level Pegasus launch (source `metadata-game`).
+- No rule keeps full MAME off 32-bit builds any more: `resolve_core`, the fallbacks and the system defaults treat
+  every build alike. Full MAME is left out only when the front end does not ship it (`allow_full_mame`,
+  `use_full_mame`); `append_fallbacks` takes `use_full_mame`. How it runs on a build is that build's L3.
+- `METADATA.md` is in every release package.
+
 ## 1.0.0-rc7
 
 - Linux packages: `poniaident-<version>-linux-x86_64.tar.gz` and `poniaident-<version>-linux-arm64.tar.gz`, fully

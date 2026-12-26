@@ -8,12 +8,10 @@
 namespace poniaident {
 namespace {
 
-// Full MAME needs a 64-bit address space.
-bool narrow_target(Target target) { return target == Target::LinuxArm32 || target == Target::AndroidV7a; }
-
+// Whether the front end offers full MAME is its own to say; how well it runs on a build is L3's.
 bool core_usable(const ResolveInput& in, const std::string& core) {
     if (core.empty()) return false;
-    return !(core == "mamearcade" && (!in.allow_full_mame || narrow_target(in.target)));
+    return !(core == "mamearcade" && !in.allow_full_mame);
 }
 
 bool layer_has_input(const ResolveInput& in, int layer) {
@@ -21,8 +19,33 @@ bool layer_has_input(const ResolveInput& in, int layer) {
         case 0: return in.declaration != nullptr;
         case 1: return in.platform != nullptr && in.platform->known;
         case 2: return in.identification != nullptr;
-        default: return in.l3 != nullptr && !in.l3->empty();
+        default: return (in.l3 != nullptr && !in.l3->empty()) || !in.tested.empty();
     }
+}
+
+// This game's own runs of one core, read for a build the same way the results file is: the
+// build's own runs (and runs naming no build) when there are any, otherwise all of them, flagged
+// and never better than medium.
+L3Verdict tested_verdict(const std::vector<TestedCore>& tested, const std::string& core, const std::string& target) {
+    L3Verdict out;
+    out.scope = "game";
+    bool own = false;
+    for (const TestedCore& run : tested) {
+        if (run.core == core && (run.target == target || run.target.empty())) own = true;
+    }
+    for (const TestedCore& run : tested) {
+        if (run.core != core) continue;
+        if (own && !(run.target == target || run.target.empty())) continue;
+        (run.ok ? out.ok : out.fails) += 1;
+        if (!run.target.empty() && std::find(out.targets.begin(), out.targets.end(), run.target) == out.targets.end()) {
+            out.targets.push_back(run.target);
+        }
+    }
+    std::sort(out.targets.begin(), out.targets.end());
+    out.other_target = !own;
+    out.verdict = l3_verdict_for(out.ok, out.fails);
+    if (out.other_target && out.verdict == "high") out.verdict = "medium";
+    return out;
 }
 
 // The cores real runs may have reported on even when no other layer offered them.
@@ -49,7 +72,8 @@ std::vector<ResolvedCore> rank_cores(const ResolveInput& in, int cap, const L3Ke
         const Declaration& declaration = *in.declaration;
         if (ResolvedCore* row = get(declaration.core)) {
             row->declared = true;
-            row->pinned = declaration.source == "pegasus-game" || declaration.source == "gamelist";
+            row->pinned = declaration.source == "pegasus-game" || declaration.source == "gamelist" ||
+                          declaration.source == "metadata-game";
             row->score += row->pinned ? 900 : 5;
         }
         for (std::size_t i = 0; i < declaration.candidates.size(); ++i) {
@@ -89,31 +113,49 @@ std::vector<ResolvedCore> rank_cores(const ResolveInput& in, int cap, const L3Ke
         }
     }
 
-    if (cap >= 3 && in.l3 && !in.l3->empty()) {
-        std::vector<std::string> universe;
-        for (const ResolvedCore& row : rows) universe.push_back(row.core);
-        for (const char* core : kArcadeCores) {
-            if (std::find(universe.begin(), universe.end(), core) == universe.end()) universe.push_back(core);
-        }
+    if (cap >= 3) {
         const std::string target = target_name(in.target);
-        for (const std::string& core : universe) {
-            L3Verdict verdict;
-            bool found = !key.hash.empty() && in.l3->find(key.romset, key.hash_algo, key.hash, core, verdict, target);
-            if (!found && !romset.empty()) found = in.l3->find_rollup(romset, core, verdict, target);
-            if (!found) continue;
-            ResolvedCore* row = get(core);
-            if (!row) continue;
+        auto record = [](ResolvedCore& row, const L3Verdict& verdict) {
             // Runs of another content version, or on another build only, weigh like a hint.
-            const bool rollup = verdict.scope == "rollup" || verdict.other_target;
-            row->l3 = verdict.verdict;
-            row->l3_ok = verdict.ok;
-            row->l3_fails = verdict.fails;
-            row->l3_scope = verdict.scope;
-            row->l3_targets = verdict.targets;
-            row->l3_other_target = verdict.other_target;
-            if (verdict.verdict == "high") row->score += 1000;
-            else if (verdict.verdict == "medium") row->score += rollup ? 150 : 300;
-            else if (verdict.verdict == "fails") row->score -= rollup ? 500 : 1500;
+            const bool hint = verdict.scope == "rollup" || verdict.other_target;
+            row.l3 = verdict.verdict;
+            row.l3_ok = verdict.ok;
+            row.l3_fails = verdict.fails;
+            row.l3_scope = verdict.scope;
+            row.l3_targets = verdict.targets;
+            row.l3_other_target = verdict.other_target;
+            if (verdict.verdict == "high") row.score += 1000;
+            else if (verdict.verdict == "medium") row.score += hint ? 150 : 300;
+            else if (verdict.verdict == "fails") row.score -= hint ? 500 : 1500;
+        };
+
+        // This game's own runs (the metadata's x-core-tested) are the most specific evidence: for
+        // a core they cover, the results file is not read.
+        std::vector<std::string> tested_cores;
+        for (const TestedCore& run : in.tested) {
+            if (!run.core.empty() && std::find(tested_cores.begin(), tested_cores.end(), run.core) == tested_cores.end()) {
+                tested_cores.push_back(run.core);
+            }
+        }
+        for (const std::string& core : tested_cores) {
+            if (ResolvedCore* row = get(core)) record(*row, tested_verdict(in.tested, core, target));
+        }
+
+        if (in.l3 && !in.l3->empty()) {
+            std::vector<std::string> universe;
+            for (const ResolvedCore& row : rows) universe.push_back(row.core);
+            for (const char* core : kArcadeCores) {
+                if (std::find(universe.begin(), universe.end(), core) == universe.end()) universe.push_back(core);
+            }
+            for (const std::string& core : universe) {
+                if (std::find(tested_cores.begin(), tested_cores.end(), core) != tested_cores.end()) continue;
+                L3Verdict verdict;
+                bool found =
+                    !key.hash.empty() && in.l3->find(key.romset, key.hash_algo, key.hash, core, verdict, target);
+                if (!found && !romset.empty()) found = in.l3->find_rollup(romset, core, verdict, target);
+                if (!found) continue;
+                if (ResolvedCore* row = get(core)) record(*row, verdict);
+            }
         }
     }
 

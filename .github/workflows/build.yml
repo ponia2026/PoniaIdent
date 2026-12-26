@@ -50,7 +50,7 @@ jobs:
           build/poniaident platform dat --index dat/index/romset_to_sourcefile.tsv \
             --write-index "$dir/romset_to_sourcefile.pidx" > /dev/null
           cp prototype/data/emuelec_systems.tsv dat/l3/l3_results.tsv "$dir/"
-          cp LICENSE LICENSING.md NOTICE.md INTEGRATION.md Migration.md "$dir/"
+          cp LICENSE LICENSING.md NOTICE.md INTEGRATION.md Migration.md METADATA.md "$dir/"
           cp -r licenses "$dir/licenses"
           # The packaged program must find its data next to itself.
           "$dir/poniaident" platform prototype/tests --json | grep -q '"index_size":[1-9]'
@@ -86,7 +86,7 @@ jobs:
             --write-index "$dir/romset_to_sourcefile.pidx" | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "cannot write the L1 index" }
           Copy-Item prototype/data/emuelec_systems.tsv, dat/l3/l3_results.tsv $dir/
-          Copy-Item LICENSE, LICENSING.md, NOTICE.md, INTEGRATION.md, Migration.md $dir/
+          Copy-Item LICENSE, LICENSING.md, NOTICE.md, INTEGRATION.md, Migration.md, METADATA.md $dir/
           Copy-Item -Recurse licenses $dir/licenses
           $check = & "$dir/poniaident.exe" platform prototype/tests --json | Out-String
           if ($check -notmatch '"index_size":[1-9]') { throw "the packaged program does not find its index" }

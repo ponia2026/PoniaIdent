@@ -1,7 +1,9 @@
 # Integrating PoniaIdent (for PoniaEmu and other front ends)
 
 What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc7.
-Data provenance and licensing for the files you ship are in [`Migration.md`](Migration.md).
+Data provenance and licensing for the files you ship are in [`Migration.md`](Migration.md). The core fields of
+the Ponia metadata file (`x-core`, `x-core-default`, `x-core-tested`, the `generator` line) are defined in
+[`METADATA.md`](METADATA.md).
 
 ## Four layers, and which ones a front end uses
 
@@ -34,11 +36,12 @@ poniaident::ResolveInput in;
 in.path = "/storage/roms/MAME ACT/batmanfr.zip";
 in.target = poniaident::Target::AndroidV8a;
 in.max_layer = poniaident::Layer::L1;        // PoniaEmu: L0 + L1
-in.allow_full_mame = true;                   // the build ships mamearcade (never on 32-bit targets)
+in.allow_full_mame = true;                   // the build ships mamearcade (32-bit builds too: L3 says how it runs)
 in.declaration = &declaration;               // L0: this game's Declaration, or nullptr
 in.platform = &index.classify(in.path);      // L1
 // in.identification = &identification;      // L2: Identifier::identify(), desktop tools
 // in.l3 = &results;                         // L3: dat/l3/l3_results.tsv (without L2, the rollup by romset name)
+// in.tested = metadata_cores(...).tested;   // L3 for this game: its x-core-tested lines (METADATA.md)
 const poniaident::Resolution r = poniaident::resolve_core(in);
 // r.core        "mame2003_plus"
 // r.confidence  high | medium | low | none
@@ -69,8 +72,18 @@ with L0 + L1 (a suggestion that was tried and failed: 38 and 13 games); L0 to L2
 confidence separates them: 152 of 157 `high` answers were right, 29 of 35 `medium`. The remaining failures are
 single games of drivers full MAME does not start; that is what L3 is for.
 
+**From a Ponia metadata file.** A front end that reads `metadata.ponia.txt` (PoniaEmu) gets L0 and this game's
+own runs from `metadata_cores()` (`<poniaident/metadata.h>`, fields as in [`METADATA.md`](METADATA.md)): pass the
+collection block's and the game's fields and whether the file has a `generator` line, then set
+`in.declaration = &cores.declaration` (when `cores.declared`) and `in.tested = cores.tested`. `x-core` of a file
+with a generator line is pinned, `x-core-default` (and `x-core` of an older file) is a default, `x-core-tested` is
+L3 for this game, read for the build: use `max_layer = L3` to include it. `find_generator()` and `generator_line()`
+read and write the `generator` line; rewrite only files your program wrote.
+
 The command line does the same: `poniaident resolve <folder|archive> --pegasus-root <root> --max-layer 1 --json`.
-Without `--target` it answers for a 64-bit build; `--no-full-mame` when the build does not ship full MAME.
+Without `--target` it answers for a 64-bit build; `--no-full-mame` when the build does not ship full MAME. The rules
+are the same on every build, 32-bit ones included: full MAME is left out only when the build does not ship it, and
+how it runs on a build is what that build's L3 runs say.
 
 ## Boundaries (please keep them)
 
@@ -238,7 +251,7 @@ no core, take the first L1 core that is also in the L0 `candidates`.
 3. If every option fails, say so; do not loop.
 
 **Core ids** are the ones your core table already has: `fbneo`, `mame2003_plus`, `mame2010`, `mamearcade` (the current
-MAME), plus whatever name a front end declared. 32-bit targets never get `mamearcade`.
+MAME), plus whatever name a front end declared. `mamearcade` is left out only when full MAME is switched off.
 
 **`x-system` in `metadata.ponia.txt`:** not settled yet. Three vocabularies exist (dat family `fbneo`/`mame`, hardware
 family `cps2`/`neogeo`, L1 bucket `cps1`/`pgm2`); until one is chosen, write only what the source already states.

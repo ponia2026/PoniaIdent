@@ -966,7 +966,7 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
     // A "different game that shares files" answer carries no core on purpose; keep it that way.
     const bool held_back = !out.candidates.empty() && out.candidates.front().alias &&
                            !out.candidates.front().alias_exact;
-    if (!held_back) append_fallbacks(out.core_choice, impl_->target);
+    if (!held_back) append_fallbacks(out.core_choice, impl_->target, 3, impl_->use_full_mame);
     // Last, once the option list is complete: a core reported to fail can only make way for an
     // option that is already in the list, fallbacks included.
     if (!impl_->l3.empty()) apply_l3(out, impl_->l3, target_name(impl_->target));
@@ -1085,7 +1085,7 @@ bool Identifier::scan_folder(const std::string& folder, std::vector<Identificati
                                     {std::to_string(dominant_count), std::to_string(total),
                                      dominant}),
                        {make_message("inferred_may_be_unknown")});
-            append_fallbacks(identification.core_choice, impl_->target);
+            append_fallbacks(identification.core_choice, impl_->target, 3, impl_->use_full_mame);
             if (!impl_->l3.empty()) apply_l3(identification, impl_->l3, target_name(impl_->target));
         }
     }

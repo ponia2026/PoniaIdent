@@ -9,10 +9,11 @@
 
 namespace poniaident {
 
-// The five build targets the front end ships. Which core a system runs on differs between
-// them (32-bit ARM runs "mame" as mame2003_plus because full MAME does not fit the address
-// space), so a core recommendation without a target is only half an answer.
-// WindowsX64 is last so the earlier values keep their numbers; it follows the 64-bit rules.
+// The build targets the front end ships. A core built for one target does not always behave like
+// the same core built for another, so real-run results (L3) are kept per target. The platform
+// rules are the same on every target: whether a core is offered at all is the front end's to
+// say (use_full_mame, ResolveInput::allow_full_mame), and how it fares there is what L3 measures.
+// WindowsX64 is last so the earlier values keep their numbers.
 enum class Target { LinuxX64, LinuxArm64, LinuxArm32, AndroidV8a, AndroidV7a, WindowsX64 };
 
 // "linux-x86_64", "linux-arm64", "linux-armhf", "android-v8a", "android-v7a", "windows-x64".
@@ -46,8 +47,9 @@ bool core_needs_first_download(const std::string& core);
 // first choice fails to load. Order is: cores a dat vouched for (already in options), the
 // collection's own core (the inferred answer, if any), then the arcade cores that can run
 // romsets in general. The list stops at max_options; guesses are marked CoreOption::guess so
-// nobody reads them as verified. Does nothing for an archive with no core context at all.
-void append_fallbacks(CoreChoice& choice, Target target, std::size_t max_options = 3);
+// nobody reads them as verified. Does nothing for an archive with no core context at all. Full
+// MAME is among the general fallbacks only when use_full_mame is true.
+void append_fallbacks(CoreChoice& choice, Target target, std::size_t max_options = 3, bool use_full_mame = true);
 
 // With use_full_mame false (the default for the front end) the full MAME core never appears in
 // the options: a romset only it can verify is answered with FBNeo as a blind first try.

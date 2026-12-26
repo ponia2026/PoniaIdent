@@ -58,8 +58,8 @@ const DriverRule kDriverRules[] = {
 
 // Which cores to try for a bucket, best first. FBNeo leads on the boards it was written for
 // (the Capcom, SNK and IGS buckets); every other arcade board starts with the full MAME core,
-// which knows the most hardware, and then the lighter cores. Full MAME is always listed here;
-// a front end on a 32-bit target drops it. Hardware only the current MAME emulates goes to the
+// which knows the most hardware, and then the lighter cores. Full MAME is always listed here, on
+// every target; a front end that does not ship it drops it. Hardware only the current MAME emulates goes to the
 // full core alone. These are platform rules, not checks: L2 (a dat match) is what verifies a
 // romset for a core. `rule` is set when a driver rule decided the order.
 std::vector<std::string> cores_for(const std::string& bucket, const std::string& stem, bool& rule) {
