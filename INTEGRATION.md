@@ -1,6 +1,6 @@
 # Integrating PoniaIdent (for PoniaEmu and other front ends)
 
-What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc7.
+What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc8.
 Data provenance and licensing for the files you ship are in [`Migration.md`](Migration.md). The core fields of
 the Ponia metadata file (`x-core`, `x-core-default`, `x-core-tested`, the `generator` line) are defined in
 [`METADATA.md`](METADATA.md).

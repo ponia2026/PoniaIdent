@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc8
 
 - `METADATA.md`: PoniaIdent now defines the core fields of the Ponia metadata file for every program that writes
   or reads them. `x-core` is a core chosen for this game, `x-core-default` the collection's or system's default
