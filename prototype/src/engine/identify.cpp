@@ -937,11 +937,15 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
     if (!candidates.empty()) out.dat_core = candidates.front().core;
     out.candidates = std::move(candidates);
     out.core_choice = choose_core(out.candidates, impl_->target, impl_->use_full_mame);
+    if (!out.candidates.empty() && out.candidates.front().bios) {
+        const Candidate& best = out.candidates.front();
+        out.is_bios = best.name_match || best.confidence == Confidence::certain;
+        out.bundled_bios = !out.is_bios;
+    }
 
     // A bios zip is not a game and is never launched, so naming a core for it only confuses:
     // the useful statement is "this is the bios dat X describes, keep it".
-    if (out.core_choice.core.empty() && !out.candidates.empty() &&
-        out.candidates.front().bios && !out.candidates.front().dat.empty()) {
+    if (out.core_choice.core.empty() && out.is_bios && !out.candidates.front().dat.empty()) {
         // Full MAME's own bios zips name no core while that core is switched off.
         if (impl_->use_full_mame || out.candidates.front().dat != "mamearcade") {
             out.core_choice.core = out.candidates.front().dat;
@@ -953,7 +957,7 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
     // there is no answer at all: a candidate that was held back as "closest thing in the dat"
     // already said why, and adding a core would undo that.
     if (out.core_choice.core.empty() && !impl_->hint_core.empty() && out.entry_count > 0 &&
-        (out.candidates.empty() || out.candidates.front().relation_only)) {
+        (out.candidates.empty() || out.candidates.front().relation_only || out.bundled_bios)) {
         out.core_choice.core = impl_->hint_core;
         out.core_choice.inferred = true;
         set_choice(out.core_choice,

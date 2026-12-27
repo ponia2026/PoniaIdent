@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- `is_bios` / `bundled_bios` on every archive (`Identification`, JSON): a game packed with its bios files matches a
+  bios set best, but it is not a bios package. `is_bios` needs the archive name to match the bios set or the match to
+  be certain; otherwise the archive is `bundled_bios` and is treated as a game (a folder hint may name its core).
+- `dependencies[].found_at` (`DependencyNeed::found_at`): the file that was found. `nearby_archives()` lists the
+  archives near one with their files; `dependency_needs()` takes either list.
+- `resolution.l2_prefers` (`Resolution::l2_prefers`): when the first core's dat does not account for the archive and
+  another core's dat does completely, the first core stays first, the other moves to second place, the confidence is
+  one step lower and note `resolve_l2_prefers` explains it. Never set when a real run backs the first core.
+- `METADATA.md` section 5: a run lasts at least 30 frames and has no upper limit; the conditions for `ok`, `fails`
+  and no run are spelled out. Missing files of the set itself are `fails` (L3 is keyed by content and should learn
+  that a core describes the set differently); missing files of a parent, bios or device the program did not supply
+  are no run.
+- `runs.csv` of `l3_add_runs.py` takes optional `frames` (an `ok` under 30 frames is refused) and `reason` columns.
+
 ## 1.0.0-rc9
 
 - gamelist.xml: `<path>` and `<core>` are decoded as XML (named entities, numeric references, CDATA). A game whose

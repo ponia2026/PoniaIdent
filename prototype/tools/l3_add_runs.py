@@ -9,12 +9,14 @@ usage: l3_add_runs.py <results.tsv> <scan.json> <runs.csv> --source NAME --targe
              run. It gives each archive its content key (l3_key), which names the set the archive
              was identified as and what it holds, never the file name.
   runs.csv   one line per run, UTF-8 with a header: file, core, result (ok | fails), and optionally
-             core_build. `file` is the archive's path or file name as the scan saw it.
+             core_build, frames (how many frames the run lasted) and reason (free text, kept for
+             tracing only). `file` is the archive's path or file name as the scan saw it.
   --source   a name for the batch. Adding a batch again under the same name replaces it, so a
              corrected batch is simply added again.
   --target   the build the runs were made on (android-v8a, linux-arm64, ...).
 
-A run is "ok" when the core started the game and ran it; anything else is "fails". Runs of an
+What counts as "ok" or "fails", and what is not written at all, is METADATA.md section 5; an "ok"
+run that names fewer than 30 frames is refused. Runs of an
 archive the scan gives no content key (nothing identified, a bios) are left out and listed. The
 results file holds romset names, content hashes, core names and counts only.
 """
@@ -27,6 +29,7 @@ from datetime import date
 
 COLUMNS = ["romset", "hash_algo", "hash", "core", "ok", "fails", "target", "core_build", "last_run", "source"]
 NAME = re.compile(r"^[a-z0-9_]{1,64}$")
+MIN_FRAMES = 30  # METADATA.md section 5: the shortest run that counts
 HEADER_NOTE = (
     "# Real runs of romsets on cores, made by this project. One line per batch, content and core; the\n"
     "# engine adds the lines up (see prototype/src/engine/include/poniaident/l3.h). Built by\n"
@@ -105,6 +108,12 @@ def add_batch(results_path, scan_path, runs_path, source, target, run_date):
             fail("%s: result is ok or fails, not %r" % (name, run["result"]))
         if not NAME.match(core):
             fail("%s: core %r is not a core name" % (name, core))
+        frames = (run.get("frames") or "").strip()
+        if frames:
+            if not frames.isdigit():
+                fail("%s: frames is a whole number, not %r" % (name, frames))
+            if result == "ok" and int(frames) < MIN_FRAMES:
+                fail("%s: an ok run lasts at least %d frames, this one %s" % (name, MIN_FRAMES, frames))
         key = keys.get(name) or keys.get(os.path.basename(name).lower())
         if not key or not key.get("hash"):
             skipped.append(name)

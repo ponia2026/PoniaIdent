@@ -331,7 +331,7 @@ std::string json_resolution_members(const poniaident::Resolution& r) {
                       "\",\"points\":" + std::to_string(r.points) + ",\"decided_by\":\"" +
                       poniaident::layer_name(r.decided_by) + "\",\"reason\":" + json_message(r.reason_msg) +
                       ",\"reason_text\":\"" + json_escape(r.reason) + "\",\"notes\":" + json_messages(r.notes) +
-                      ",\"layers\":[";
+                      ",\"l2_prefers\":\"" + json_escape(r.l2_prefers) + "\",\"layers\":[";
     for (std::size_t k = 0; k < r.layers.size(); ++k) {
         const poniaident::LayerAnswer& layer = r.layers[k];
         out += std::string(k ? "," : "") + "{\"layer\":\"" + poniaident::layer_name(layer.layer) + "\",\"used\":" +
@@ -354,14 +354,14 @@ std::string json_resolution_members(const poniaident::Resolution& r) {
     return out;
 }
 
-// archives_near, kept per folder: a scan asks for the same folder once per archive.
-const std::vector<std::string>& archives_near_cached(const std::string& archive) {
+// nearby_archives, kept per folder: a scan asks for the same folder once per archive.
+const std::vector<poniaident::NearbyArchive>& archives_near_cached(const std::string& archive) {
     namespace fs = std::filesystem;
-    static std::unordered_map<std::string, std::vector<std::string>> cache;
+    static std::unordered_map<std::string, std::vector<poniaident::NearbyArchive>> cache;
     const std::string key = fs::path(archive).parent_path().generic_string();
     auto found = cache.find(key);
     if (found != cache.end()) return found->second;
-    return cache.emplace(key, poniaident::archives_near(archive)).first->second;
+    return cache.emplace(key, poniaident::nearby_archives(archive)).first->second;
 }
 
 // The romsets an archive needs (dependency_needs) as a JSON array.
@@ -374,7 +374,8 @@ std::string json_dependencies(const std::vector<poniaident::Dependency>& deps,
     for (std::size_t i = 0; i < needs.size(); ++i) {
         const poniaident::DependencyNeed& need = needs[i];
         out += std::string(i ? "," : "") + "{\"name\":\"" + json_escape(need.name) + "\",\"kind\":\"" + need.kind +
-               "\",\"found\":" + (need.found ? "true" : "false") + ",\"needed\":\"" + need.needed + "\"}";
+               "\",\"found\":" + (need.found ? "true" : "false") + ",\"found_at\":\"" + json_escape(need.found_at) +
+               "\",\"needed\":\"" + need.needed + "\"}";
     }
     out += "]";
     return out;
@@ -399,10 +400,12 @@ void print_archive_json(const poniaident::Identification& result, const char* ty
     // l3_key: the content key a real run of this archive is recorded under (see l3.h).
     const poniaident::L3Key key = poniaident::l3_key_for(result);
     std::printf("\"path\":\"%s\",\"dat_core\":\"%s\",\"entries\":%zu,\"archive_hash\":\"%s\","
+                "\"is_bios\":%s,\"bundled_bios\":%s,"
                 "\"l3_key\":{\"romset\":\"%s\",\"hash_algo\":\"%s\",\"hash\":\"%s\"},\"core_choice\":%s,"
                 "\"candidates\":[",
                 json_escape(result.path).c_str(), json_escape(result.dat_core).c_str(),
-                result.entry_count, result.archive_hash.c_str(), json_escape(key.romset).c_str(),
+                result.entry_count, result.archive_hash.c_str(), result.is_bios ? "true" : "false",
+                result.bundled_bios ? "true" : "false", json_escape(key.romset).c_str(),
                 key.hash_algo.c_str(), key.hash.c_str(), json_core_choice(result.core_choice).c_str());
     for (std::size_t c = 0; c < result.candidates.size(); ++c) {
         if (c) std::printf(",");

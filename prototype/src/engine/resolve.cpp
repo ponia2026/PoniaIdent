@@ -244,10 +244,31 @@ Resolution resolve_core(const ResolveInput& in) {
         return out;
     }
 
+    // L2 disagrees with the first core: another core's dat accounts for the archive completely and
+    // the first one's does not. The order of the first core stands; the other one moves up to second
+    // place and the answer is less sure.
+    if (top >= 2 && out.options.front().l2 != "verified" && out.options.front().l3.empty()) {
+        for (std::size_t k = 1; k < out.options.size(); ++k) {
+            const ResolvedCore& other = out.options[k];
+            if (other.l2 != "verified" || other.l3 == "fails" || !core_usable(in, other.core)) continue;
+            out.l2_prefers = other.core;
+            if (k > 1) {
+                ResolvedCore moved = other;
+                out.options.erase(out.options.begin() + static_cast<std::ptrdiff_t>(k));
+                out.options.insert(out.options.begin() + 1, std::move(moved));
+            }
+            break;
+        }
+    }
+
     const ResolvedCore& first = out.options.front();
     out.core = first.core;
     out.points = evidence_points(first);
     out.confidence = confidence_for(first);
+    if (!out.l2_prefers.empty()) {
+        if (out.confidence == std::string("high")) out.confidence = "medium";
+        else if (out.confidence == std::string("medium")) out.confidence = "low";
+    }
 
     // The reason is the layer that put this core first, not every layer that agrees with it.
     if (first.l3 == "high" && out.decided_by == Layer::L3) {
@@ -275,6 +296,9 @@ Resolution resolve_core(const ResolveInput& in) {
         } else {
             out.notes.push_back(make_message("resolve_core_unavailable", {in.declaration->core}));
         }
+    }
+    if (!out.l2_prefers.empty()) {
+        out.notes.push_back(make_message("resolve_l2_prefers", {out.l2_prefers, first.core}));
     }
     for (const ResolvedCore& row : out.options) {
         if (row.l3 != "fails") continue;

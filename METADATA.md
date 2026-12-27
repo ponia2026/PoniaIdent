@@ -92,23 +92,40 @@ only fills in when there is none.
 ## 5. What counts as a run
 
 The same rule for every program that writes `x-core-tested`, and for the runs in
-`dat/l3/l3_results.tsv`. A run starts one game with one named core, with no fallback to another core,
-and lets it run for a fixed number of frames (30 or more).
+`dat/l3/l3_results.tsv`. A run starts one game with one named core, with no fallback to another core.
 
-| Result | When | Written as |
+**Length.** A run lasts **at least 30 frames** after the game was loaded. There is no upper limit: a
+program may stop as soon as the result is decided, or keep going (to take pictures, to wait for a
+start screen to change, to let a person look). How long it ran does not change what the result means;
+a program that records it writes the frames it ran (the `frames` column below).
+
+**When the result is decided.**
+
+| Result | Condition | Written as |
 |---|---|---|
-| ok | the core accepted the content (its load call succeeded, the core reports the game started) **and** the requested number of frames ran to the end | `ok` |
-| fails | the core refused the content: the load call failed, the core reported missing or wrong files, or it stopped (crashed, exited) before the frames were done | `fails` |
-| no run | the core is not installed or could not be loaded itself; video or audio could not be opened; the person stopped it; the program timed out waiting; the test harness lost track | nothing |
+| ok | the core's load call succeeded **and** the core ran at least 30 frames after it **and** it did not stop on its own (crash, exit, error) before the program ended the run | `ok` |
+| fails | the core refused this content: the load call failed, or the core reported files **of this set** missing or with the wrong content, or it stopped on its own before 30 frames, or later before the program ended the run | `fails` |
+| no run | anything that is not about this core and this content: the core is not installed or its library could not be loaded; video or audio could not be opened; the files the core missed belong to a **parent, bios or device** the program did not give it; the person stopped it; the program timed out without the core stopping or finishing; the harness lost track | nothing |
 
-- A run that only reached some frames without the core saying it started is not `ok`: a leftover log
-  line from an earlier run looks the same.
-- Picture and sound are not judged: a black screen with the frames done is still `ok`. Whether a game
-  is good to play is a person's call, written as `x-core` with their confirmation, not as a run.
-- Dependencies a run was given (a bios or parent zip next to the game) are part of the setup, not of
-  the result; a run that fails only because the program did not pass them is not written.
+- The load call succeeding is required for `ok`; frames counted without it are not (a leftover log line
+  from an earlier run looks the same).
+- **Missing files: whose are they.** A core that names files the archive itself should hold (the set's
+  own roms, or roms of another version of the set) refused this content: `fails`, because L3 is keyed by
+  content and this is exactly what it should learn (a set one core's dat describes differently). Files
+  that belong to a dependency the program did not supply say nothing about the core: no run. When the
+  program cannot tell which, and the archive has dependencies that were not supplied (PoniaIdent's
+  `dependencies` with `found: false`), it writes nothing.
+- Picture and sound are not judged: a black or still screen after 30 frames is still `ok`. Motion
+  checks and pictures are for a person to look at, or for the program to decide how long to keep
+  going; whether a game is good to play is a person's call, written as `x-core` with their
+  confirmation, not as a run.
 - A program that tried several cores in a chain writes each core it actually started: the ones that
   refused as `fails`, the one that ran as `ok`, nothing for the cores after it.
+
+**`runs.csv`** (the input of `prototype/tools/l3_add_runs.py`): `file`, `core`, `result` (`ok` |
+`fails`), and optionally `core_build`, `frames` (the frames the run lasted; an `ok` with fewer than 30
+is refused) and `reason` (free text such as `missing_rom`, `crash`, `load`, kept for tracing, not
+counted separately). Runs with no result are not in the file.
 
 ## 6. Functions in `poniaident/metadata.h`
 

@@ -23,6 +23,12 @@ struct DependencyNeed {
     // maybe   a parent or device that is nowhere: most collections hold merged romsets that
     //         carry those files, so this only matters when the game does not start
     std::string needed;
+    std::string found_at;  // the file that was found (as listed), empty when none was
+};
+
+struct NearbyArchive {
+    std::string name;  // romset name: lower case, no extension
+    std::string path;  // the file
 };
 
 // `nearby`: romset names (lower case, no extension) of the archives a front end would load
@@ -31,8 +37,17 @@ std::vector<DependencyNeed> dependency_needs(const std::vector<Dependency>& deps
                                              const std::vector<std::string>& nearby,
                                              const Identification* identification);
 
+// The same with the files themselves, sorted by name (nearby_archives): `found_at` names the file.
+std::vector<DependencyNeed> dependency_needs(const std::vector<Dependency>& deps,
+                                             const std::vector<NearbyArchive>& nearby,
+                                             const Identification* identification);
+
 // The default place to look: the archive's own folder and every folder next to it (the other
-// folders under the same parent), .zip and .7z files only. Sorted, for dependency_needs.
+// folders under the same parent), .zip and .7z files only, sorted by name. When two folders hold a
+// zip of the same name, the one in the archive's own folder comes first.
+std::vector<NearbyArchive> nearby_archives(const std::string& archive);
+
+// The names alone (no duplicates), for the first dependency_needs.
 std::vector<std::string> archives_near(const std::string& archive);
 
 }  // namespace poniaident
