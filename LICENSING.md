@@ -57,8 +57,10 @@ Dual licensing only works while a single party owns the right to relicense. So:
 
 ## Data files
 
-No romset metadata is bundled in this repository. The user imports a dat/xml file, or a front end ships a prebuilt
-answer pack. The pack is built only from sources whose terms allow it (no non-commercial lists, see `NOTICE.md`); a
+No dat or xml file is bundled in this repository. The user imports a dat/xml file, or a front end ships a prebuilt
+answer pack. The repository does carry tables of its own (`dat/README.md`): the L1 index sources (set names, drivers
+and dependencies read from MAME's machine list), the EmuELEC system table and the L3 results of this project's own
+runs; `Migration.md` gives the license and credit of each. The pack is built only from sources whose terms allow it (no non-commercial lists, see `NOTICE.md`); a
 commercial product keeps the pack's own license notices.
 
 ## What is never licensed
