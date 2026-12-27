@@ -133,6 +133,18 @@ std::string json_needs(const std::vector<poniaident::Candidate::MissingGroup>& g
     return out;
 }
 
+std::string json_missing_by(const std::vector<poniaident::Candidate::MissingRom>& roms) {
+    std::string out = "[";
+    for (std::size_t i = 0; i < roms.size(); ++i) {
+        if (i) out += ',';
+        out += "{\"name\":\"" + json_escape(roms[i].name) + "\",\"owner\":\"" + json_escape(roms[i].owner) +
+               "\",\"own\":" + (roms[i].own ? "true" : "false") + ",\"bios\":" + (roms[i].bios ? "true" : "false") +
+               "}";
+    }
+    out += ']';
+    return out;
+}
+
 std::string json_message(const poniaident::Message& message) {
     return "{\"code\":\"" + json_escape(message.code) + "\",\"args\":" + json_array(message.args) + "}";
 }
@@ -153,7 +165,7 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         "\"confidence\":\"%s\",\"score\":%.4f,\"completeness\":%.4f,\"purity\":%.4f,"
         "\"name_match\":%s,\"bios\":%s,\"matched\":%zu,\"identifying\":%zu,"
         "\"expected\":%zu,\"inherited\":%zu,\"inherited_from\":%s,"
-        "\"missing\":%s,\"needs\":%s,\"split_package\":%s,\"needs_parent\":\"%s\","
+        "\"missing\":%s,\"missing_by\":%s,\"needs\":%s,\"split_package\":%s,\"needs_parent\":\"%s\","
         "\"relation_only\":%s,\"dat\":\"%s\",\"crc_set_hash\":\"%s\",\"alias\":%s,\"alias_exact\":%s,"
         "\"wrong_system\":%s,\"revised\":%s,\"changed\":%zu,"
         "\"driver_status\":\"%s\",\"baddump\":%zu,\"nodump\":%zu,\"merged\":%s,\"extras\":%zu,"
@@ -165,7 +177,8 @@ void print_candidate_json(const poniaident::Candidate& candidate) {
         candidate.bios ? "true" : "false", candidate.matched, candidate.identifying,
         candidate.expected, candidate.inherited,
         json_array(candidate.inherited_from).c_str(),
-        json_array(candidate.missing).c_str(), json_needs(candidate.needs).c_str(),
+        json_array(candidate.missing).c_str(), json_missing_by(candidate.missing_by).c_str(),
+        json_needs(candidate.needs).c_str(),
         candidate.split_package ? "true" : "false",
         json_escape(candidate.needs_parent).c_str(),
         candidate.relation_only ? "true" : "false", json_escape(candidate.dat).c_str(),

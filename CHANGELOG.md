@@ -2,6 +2,9 @@
 
 ## 1.0.0-rc10
 
+- `missing_by` on every candidate (`Candidate::MissingRom`, JSON): each missing rom with the set it belongs to (this
+  set itself, or the parent / bios that defines it), so a core's "file X is missing" can be told apart: the set's own
+  files, or a dependency that was not given.
 - `is_bios` / `bundled_bios` on every archive (`Identification`, JSON): a game packed with its bios files matches a
   bios set best, but it is not a bios package. `is_bios` needs the archive name to match the bios set or the match to
   be certain; otherwise the archive is `bundled_bios` and is treated as a game (a folder hint may name its core).
