@@ -117,6 +117,11 @@ struct Resolution {
     std::string reason;
     std::vector<Message> notes;
     std::string note;
+    // The first core stays first (L2 never reorders), but its dat does not account for the archive
+    // while this other core's dat does, completely: the confidence is one step lower and this core
+    // is moved right behind the first one, the core to try when the first does not start. Empty
+    // when there is no such disagreement, or when a real run backs the first core.
+    std::string l2_prefers;
     std::vector<ResolvedCore> options;  // best first
     std::vector<LayerAnswer> layers;    // L0..L3, in order
 };

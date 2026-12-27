@@ -29,13 +29,13 @@ int main() {
     const std::vector<Dependency> deps = {{"neogeo", "bios"}, {"mslug", "parent"}, {"namcoc76", "device"}};
 
     // Nothing near and no L2: a missing bios is likely needed, a parent or device maybe.
-    std::vector<DependencyNeed> needs = dependency_needs(deps, {}, nullptr);
+    std::vector<DependencyNeed> needs = dependency_needs(deps, std::vector<std::string>(), nullptr);
     check(needs.size() == 3 && needs[0].needed == "likely" && needs[1].needed == "maybe" &&
               needs[2].needed == "maybe" && !needs[0].found,
           "missing: bios likely, parent and device maybe");
 
     // Found next to the archive: not needed.
-    needs = dependency_needs(deps, {"mslug", "neogeo"}, nullptr);
+    needs = dependency_needs(deps, std::vector<std::string>({"mslug", "neogeo"}), nullptr);
     check(needs[0].found && needs[0].needed == "no" && needs[1].needed == "no" && needs[2].needed == "maybe",
           "what is found is not needed");
 
@@ -44,7 +44,7 @@ int main() {
     Candidate best;
     best.name_match = true;
     complete.candidates.push_back(best);
-    needs = dependency_needs(deps, {}, &complete);
+    needs = dependency_needs(deps, std::vector<std::string>(), &complete);
     check(needs[0].needed == "no" && needs[2].needed == "no", "a complete archive needs nothing");
 
     // The default search: own folder and the folders next to it.
@@ -58,6 +58,11 @@ int main() {
     std::ofstream(root / "bios" / "readme.txt") << "x";
     const std::vector<std::string> nearby = archives_near((root / "mame" / "mslug2.zip").string());
     check(nearby == std::vector<std::string>({"mslug2", "neogeo"}), "archives in the folder and its neighbours");
+    const std::vector<NearbyArchive> files = nearby_archives((root / "mame" / "mslug2.zip").string());
+    needs = dependency_needs(deps, files, nullptr);
+    check(needs[0].found && fs::path(needs[0].found_at).filename() == "NeoGeo.zip" && needs[0].needed == "no",
+          "found_at names the file found in the folder next door");
+    check(needs[1].found_at.empty() && !needs[1].found, "nothing found, no path");
     fs::remove_all(root, ec);
 
     if (failures == 0) std::printf("dependencies_test: ok\n");

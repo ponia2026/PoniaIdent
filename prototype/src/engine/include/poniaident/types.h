@@ -188,6 +188,13 @@ struct Identification {
     std::string archive_hash;
     std::vector<Candidate> candidates;  // best first, at most three
     CoreChoice core_choice;             // which core to launch, with its evidence
+    // The archive as a whole is a bios package (not a game): the best candidate is a bios set and
+    // either the archive carries that set's name or the match is certain. Candidate::bios alone only
+    // says the candidate is a bios set; a game packed together with its bios files matches one too.
+    bool is_bios = false;
+    // The best candidate is a bios set but the archive is not one: it holds bios files next to
+    // something else (typically a game with its bios packed in). Treat it as a game.
+    bool bundled_bios = false;
     bool has_match() const { return !candidates.empty(); }
 };
 

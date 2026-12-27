@@ -96,6 +96,17 @@ class AddRunsTest(unittest.TestCase):
         self.assertFalse(os.path.exists(self.results), "nothing is written for a refused batch")
         self.assertEqual(run_tool(self.results, self.scan, self.runs).returncode, 2, "source and target are required")
 
+    def test_frames_and_reason_columns(self):
+        with open(self.runs, "w", encoding="utf-8", newline="") as out:
+            out.write("file,core,result,frames,reason\n")
+            out.write("batmanfr.zip,mamearcade,ok,20,\n")
+        self.assertEqual(self.add().returncode, 2, "an ok run of fewer than 30 frames is refused")
+        with open(self.runs, "w", encoding="utf-8", newline="") as out:
+            out.write("file,core,result,frames,reason\n")
+            out.write("batmanfr.zip,mamearcade,fails,3,missing_rom\n")
+            out.write("batmanfr.zip,mame2003_plus,ok,1800,\n")
+        self.assertEqual(self.add().returncode, 0, "a short failure and a long run are both fine")
+
 
 if __name__ == "__main__":
     unittest.main()

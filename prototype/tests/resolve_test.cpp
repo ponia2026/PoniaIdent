@@ -304,6 +304,30 @@ int main() {
         check(r.core == "fbneo" && has_note(r, "resolve_core_unavailable"), "a declared core the build lacks is reported");
     }
 
+    // L2 disagrees with a pinned core: the order stands, the dat's core moves up to second place,
+    // the answer is less sure and says what to try.
+    {
+        const Declaration d = declared("fbneo", "pegasus-game");
+        const Identification id = identified("dietgo", "h1", {option("mamearcade", false, 0.7),
+                                                              option("fbneo", false, 0.7),
+                                                              option("mame2003_plus", true, 1.0)});
+        ResolveInput in;
+        in.path = "/roms/dietgo.zip";
+        in.declaration = &d;
+        in.platform = &pacman;
+        in.identification = &id;
+        in.max_layer = Layer::L2;
+        const Resolution r = resolve_core(in);
+        check(r.core == "fbneo" && r.decided_by == Layer::L0, "L2 does not replace the pinned core");
+        check(r.l2_prefers == "mame2003_plus" && r.options.size() > 1 && r.options[1].core == "mame2003_plus",
+              "the core the dat accounts for comes second");
+        check(has_note(r, "resolve_l2_prefers"), "the disagreement is explained");
+        in.max_layer = Layer::L1;
+        const Resolution l1 = resolve_core(in);
+        check(l1.l2_prefers.empty(), "below L2 there is no disagreement to report");
+        check(std::string(l1.confidence) != "low" || r.confidence == "low", "confidence never rises");
+    }
+
     if (failures == 0) std::printf("resolve_test: ok\n");
     return failures == 0 ? 0 : 1;
 }

@@ -59,6 +59,7 @@ const Template kTemplates[] = {
     {"resolve_none", "nothing vouches for any core; a blind try"},
     {"resolve_replaces_declared", "{0} replaces the declared core {1}; decided by {2}"},
     {"resolve_core_unavailable", "the declared core {0} does not run on this build"},
+    {"resolve_l2_prefers", "the {0} dat accounts for the archive and the {1} dat does not: try {0} if {1} does not start"},
 
     // Why this candidate (Candidate::reason)
     {"matched_dat_no_driver", "matched the {0} dat; no loaded dat knows this driver"},

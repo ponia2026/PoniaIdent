@@ -1,6 +1,6 @@
 # Integrating PoniaIdent (for PoniaEmu and other front ends)
 
-What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc9.
+What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc10.
 Data provenance and licensing for the files you ship are in [`Migration.md`](Migration.md). The core fields of
 the Ponia metadata file (`x-core`, `x-core-default`, `x-core-tested`, the `generator` line) are defined in
 [`METADATA.md`](METADATA.md).
@@ -191,7 +191,8 @@ the same rule the command line JSON uses: `nearby` is the sorted romset names of
 search, bios folder included; `archives_near(archive)` is the command line's default: own folder plus the folders next
 to it), `identification` the L2 answer or null. Each result has `found` and `needed`: `no` (found, or L2 saw the archive
 complete as itself), `likely` (a bios that is nowhere: name it), `maybe` (a parent or device that is nowhere: name it
-only when the game does not start). Sound chips and cpu microcode with roms of their
+only when the game does not start). Pass `nearby_archives(archive)` (names with their files) instead of the names to
+also get `found_at`, the file that was found, ready to hand to the core. Sound chips and cpu microcode with roms of their
 own (ym2413 and the like) are left out on purpose: no collection has them as separate files.
 
 - `classify` returns a reference **owned by the index**. It stays valid while the index lives and is not reloaded; copy
@@ -318,8 +319,16 @@ packages), every archive of `scan` / `identify` JSON also carries, so a desktop 
   `--no-full-mame` when it does not ship full MAME. **Take the core order from here**, not from `core_choice`:
   `core_choice` is L2 alone, which says whether the files are right, not which core starts them. Against 225 playable
   games, `core_choice` (full MAME on) put the right core first for 101; `resolution` for 209 without L3.
-- `dependencies`: the romsets the archive needs from the L1 table, `{name, kind, found, needed}`. `found`: a zip of
-  that name is in the archive's folder or a folder next to it under the same root. `needed`: `no` (found, or L2
+  `l2_prefers`: set when the first core's dat does not account for the archive and another core's dat does,
+  completely. The first core stays first (L2 never reorders), that other core is moved to second place, the
+  confidence is one step lower and a note (`resolve_l2_prefers`) says so: try it as soon as the first does not start.
+- `is_bios` / `bundled_bios`: whether the archive as a whole is a bios package (the best candidate is a bios set and
+  the archive carries its name, or the match is certain), or a game that holds bios files next to its own (best
+  candidate a bios set, but neither). Only `is_bios` means "not a game": the `bios` of a candidate says only that the
+  candidate is a bios set.
+- `dependencies`: the romsets the archive needs from the L1 table, `{name, kind, found, found_at, needed}`. `found`: a
+  zip of that name is in the archive's folder or a folder next to it under the same root; `found_at` is that file (the
+  one in the archive's own folder when there are several). `needed`: `no` (found, or L2
   matched the archive under its own name with nothing missing), `likely` (a bios that is nowhere: games without their
   bios do not start), `maybe` (a parent or device that is nowhere: most collections hold merged romsets that carry
   those files). Say `likely` plainly ("needs atarisy1"); keep `maybe` for when the game does not start. Against the

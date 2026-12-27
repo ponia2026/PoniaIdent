@@ -7,51 +7,94 @@
 #include <filesystem>
 
 namespace poniaident {
+namespace {
+
+bool complete_as_itself(const Identification* identification) {
+    const Candidate* best =
+        identification && !identification->candidates.empty() ? &identification->candidates.front() : nullptr;
+    return best && best->name_match && best->missing.empty() && !best->split_package && best->needs.empty();
+}
+
+DependencyNeed need_of(const Dependency& dep, const std::string* found_at, bool complete) {
+    DependencyNeed need;
+    need.name = dep.name;
+    need.kind = dep.kind;
+    need.found = found_at != nullptr;
+    if (found_at) need.found_at = *found_at;
+    need.needed = need.found || complete ? "no" : (dep.kind == "bios" ? "likely" : "maybe");
+    return need;
+}
+
+}  // namespace
 
 std::vector<DependencyNeed> dependency_needs(const std::vector<Dependency>& deps,
                                              const std::vector<std::string>& nearby,
                                              const Identification* identification) {
     std::vector<DependencyNeed> out;
-    const Candidate* best =
-        identification && !identification->candidates.empty() ? &identification->candidates.front() : nullptr;
-    const bool complete_as_itself =
-        best && best->name_match && best->missing.empty() && !best->split_package && best->needs.empty();
+    const bool complete = complete_as_itself(identification);
+    static const std::string kNoPath;
     for (const Dependency& dep : deps) {
-        DependencyNeed need;
-        need.name = dep.name;
-        need.kind = dep.kind;
-        need.found = std::binary_search(nearby.begin(), nearby.end(), dep.name);
-        need.needed = need.found || complete_as_itself ? "no" : (dep.kind == "bios" ? "likely" : "maybe");
-        out.push_back(std::move(need));
+        const bool found = std::binary_search(nearby.begin(), nearby.end(), dep.name);
+        out.push_back(need_of(dep, found ? &kNoPath : nullptr, complete));
     }
     return out;
 }
 
-std::vector<std::string> archives_near(const std::string& archive) {
+std::vector<DependencyNeed> dependency_needs(const std::vector<Dependency>& deps,
+                                             const std::vector<NearbyArchive>& nearby,
+                                             const Identification* identification) {
+    std::vector<DependencyNeed> out;
+    const bool complete = complete_as_itself(identification);
+    for (const Dependency& dep : deps) {
+        const auto it = std::lower_bound(nearby.begin(), nearby.end(), dep.name,
+                                         [](const NearbyArchive& a, const std::string& name) { return a.name < name; });
+        const bool found = it != nearby.end() && it->name == dep.name;
+        out.push_back(need_of(dep, found ? &it->path : nullptr, complete));
+    }
+    return out;
+}
+
+std::vector<NearbyArchive> nearby_archives(const std::string& archive) {
     namespace fs = std::filesystem;
     const fs::path folder = fs::path(archive).parent_path();
     const fs::path root = folder.has_parent_path() ? folder.parent_path() : folder;
-    std::vector<std::string> names;
-    auto add_folder = [&names](const fs::path& dir) {
+    std::vector<NearbyArchive> found;
+    auto add_folder = [&found](const fs::path& dir) {
         std::error_code ec;
+        std::vector<NearbyArchive> here;
         for (fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
              !ec && it != end; it.increment(ec)) {
             std::error_code type_ec;
             if (!it->is_regular_file(type_ec)) continue;
             std::string ext = it->path().extension().string();
             for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            if (ext == ".zip" || ext == ".7z") names.push_back(romset_name(it->path().string()));
+            if (ext == ".zip" || ext == ".7z") here.push_back({romset_name(it->path().string()), it->path().string()});
         }
+        // Folder listings come in no fixed order: sort each one so the result does not depend on it.
+        std::sort(here.begin(), here.end(), [](const NearbyArchive& a, const NearbyArchive& b) { return a.path < b.path; });
+        found.insert(found.end(), here.begin(), here.end());
     };
     add_folder(folder);
     std::error_code ec;
+    std::vector<fs::path> others;
     for (fs::directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
          !ec && it != end; it.increment(ec)) {
         std::error_code type_ec;
-        if (it->is_directory(type_ec) && it->path() != folder) add_folder(it->path());
+        if (it->is_directory(type_ec) && it->path() != folder) others.push_back(it->path());
     }
-    std::sort(names.begin(), names.end());
-    names.erase(std::unique(names.begin(), names.end()), names.end());
+    std::sort(others.begin(), others.end());
+    for (const fs::path& dir : others) add_folder(dir);
+    // Stable: for equal names the archive's own folder (listed first) stays first.
+    std::stable_sort(found.begin(), found.end(),
+                     [](const NearbyArchive& a, const NearbyArchive& b) { return a.name < b.name; });
+    return found;
+}
+
+std::vector<std::string> archives_near(const std::string& archive) {
+    std::vector<std::string> names;
+    for (const NearbyArchive& a : nearby_archives(archive)) {
+        if (names.empty() || names.back() != a.name) names.push_back(a.name);
+    }
     return names;
 }
 
