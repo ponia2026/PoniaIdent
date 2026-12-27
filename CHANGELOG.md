@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc10
 
 - `is_bios` / `bundled_bios` on every archive (`Identification`, JSON): a game packed with its bios files matches a
   bios set best, but it is not a bios package. `is_bios` needs the archive name to match the bios set or the match to
