@@ -326,6 +326,11 @@ packages), every archive of `scan` / `identify` JSON also carries, so a desktop 
   the archive carries its name, or the match is certain), or a game that holds bios files next to its own (best
   candidate a bios set, but neither). Only `is_bios` means "not a game": the `bios` of a candidate says only that the
   candidate is a bios set.
+- `missing_by` (every candidate): each name of `missing` with the set it belongs to, `{name, owner, own, bios}`.
+  `own: true` is a file of this set itself; otherwise `owner` is the parent or bios that defines the rom and whose zip
+  did not supply it. Match the file names a core reports against it to tell a set that lacks its own files (`fails`)
+  from a dependency that was not given (no run), as `METADATA.md` section 5 asks. `missing` only lists what is
+  missing: a file the archive holds is not in either list.
 - `dependencies`: the romsets the archive needs from the L1 table, `{name, kind, found, found_at, needed}`. `found`: a
   zip of that name is in the archive's folder or a folder next to it under the same root; `found_at` is that file (the
   one in the archive's own folder when there are several). `needed`: `no` (found, or L2

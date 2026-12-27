@@ -113,6 +113,15 @@ void note_missing(Candidate& candidate, const std::string& owner, bool bios) {
     candidate.needs.push_back(Candidate::MissingGroup{owner, 1, bios});
 }
 
+void note_missing_rom(Candidate& candidate, const std::string& name, const std::string& owner, bool bios) {
+    Candidate::MissingRom rom;
+    rom.name = name;
+    rom.owner = owner;
+    rom.own = owner == candidate.set;
+    rom.bios = bios;
+    candidate.missing_by.push_back(std::move(rom));
+}
+
 // Reads the central directory of every zip in a folder. No rom is decompressed, so this is
 // cheap even for a folder of a thousand archives, and it is what lets a set see the parent
 // and bios zips that sit next to it.
@@ -392,6 +401,8 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                 }
                 if (!lookup) {
                     candidate.missing.push_back(set->roms[r].name);
+                    note_missing_rom(candidate, set->roms[r].name, owning_set_name(*set, index, set->roms[r].name),
+                                     false);
                     continue;
                 }
 
@@ -443,8 +454,9 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                     bios_missing.push_back(set->roms[r].name);
                 } else {
                     candidate.missing.push_back(set->roms[r].name);
-                    note_missing(candidate, owning_set_name(*set, index, set->roms[r].name),
-                                 false);
+                    const std::string owner = owning_set_name(*set, index, set->roms[r].name);
+                    note_missing(candidate, owner, false);
+                    note_missing_rom(candidate, set->roms[r].name, owner, false);
                 }
             }
             candidate.inherited_from = std::move(inherited_from);
@@ -457,7 +469,9 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                 // No usable bios zip: report it, that is what the user has to fix.
                 for (std::string& name : bios_missing) {
                     candidate.missing.push_back(name);
-                    note_missing(candidate, owning_set_name(*set, index, name), true);
+                    const std::string owner = owning_set_name(*set, index, name);
+                    note_missing(candidate, owner, true);
+                    note_missing_rom(candidate, name, owner, true);
                 }
             }
 

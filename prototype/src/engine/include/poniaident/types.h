@@ -133,6 +133,18 @@ struct Candidate {
         bool bios = false;
     };
     std::vector<MissingGroup> needs;
+
+    // Every name of `missing`, with the set it belongs to: this set itself (`own`), or the parent or
+    // bios that defines that rom and whose zip did not supply it. A front end matches the file names
+    // a core reports against this to tell "the archive lacks its own files" from "a dependency was
+    // not given" (METADATA.md section 5).
+    struct MissingRom {
+        std::string name;
+        std::string owner;
+        bool own = false;
+        bool bios = false;
+    };
+    std::vector<MissingRom> missing_by;
 };
 
 // One core the romset could be run with, and how well that was verified.
