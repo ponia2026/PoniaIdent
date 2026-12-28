@@ -854,6 +854,8 @@ kov2	crc32-archive-sorted-sha256-16@1	13039f06be3f65c2	fbneo	1	0	windows-x64	v1.
 kov2	crc32-archive-sorted-sha256-16@1	4ed35a6b9618f5bb	fbneo	2	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 kov2nl	crc32-archive-sorted-sha256-16@1	025839922032c317	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 kov2nl	crc32-archive-sorted-sha256-16@1	a14b7b0248454862	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228-emuelec
+kov2nl_302cn	crc32-archive-sorted-sha256-16@1	ef7e0d00e1c99c7a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-more
+kov2nl_302cn	crc32-archive-sorted-sha256-16@1	ef7e0d00e1c99c7a	mame2003_plus	1	0	windows-x64	b713018	2026-12-28	mdm-20261228-more
 kov2nl_302cn	crc32-archive-sorted-sha256-16@1	ef7e0d00e1c99c7a	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 kov2nl_302cn	crc32-archive-sorted-sha256-16@1	ef7e0d00e1c99c7a	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228-emuelec
 kov2nl_302cn	crc32-sorted-sha256-16@1	b4d0a92d4e969593	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
@@ -1091,6 +1093,8 @@ openice	crc32-archive-sorted-sha256-16@1	de87dc451cf9de09	fbneo	1	0	windows-x64	
 ordyne	crc32-archive-sorted-sha256-16@1	3b8007d6fb99fc19	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 orleg2	crc32-archive-sorted-sha256-16@1	04fc2f5153070270	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 orleg2	crc32-archive-sorted-sha256-16@1	54bd10a58d2457de	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228-emuelec
+orleg2_104cn	crc32-archive-sorted-sha256-16@1	4871f879e0b89a28	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-more
+orleg2_104cn	crc32-archive-sorted-sha256-16@1	4871f879e0b89a28	mame2003_plus	1	0	windows-x64	b713018	2026-12-28	mdm-20261228-more
 orleg2_104cn	crc32-archive-sorted-sha256-16@1	4871f879e0b89a28	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228-emuelec
 orleg2_104cn	crc32-archive-sorted-sha256-16@1	cd119530b02fdd22	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 orleg2_104cn	crc32-sorted-sha256-16@1	8d8568347983de78	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame

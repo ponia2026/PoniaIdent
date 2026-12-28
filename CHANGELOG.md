@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `dat/l3/l3_results.tsv`: batch `mdm-20261228-more`, 4 runs that started (fbneo 2, mame2003_plus 2) that the earlier
+  PoniaMDM batches do not have; sets FBNeo's dat identified are keyed by the archive's own content.
+
 ## 1.0.0
 
 The first release. What changed since the last candidate:
