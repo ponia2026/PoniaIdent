@@ -5,12 +5,15 @@ romset	hash_algo	hash	core	ok	fails	target	core_build	last_run	source
 1941	crc32-archive-sorted-sha256-16@1	eb0b34e911244989	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 1942	crc32-archive-sorted-sha256-16@1	4e95a6e4582d8025	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 1943	crc32-archive-sorted-sha256-16@1	2c0c1d1e59c45c76	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+1943	crc32-archive-sorted-sha256-16@1	5b56b8a419bc63a3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 1943kai	crc32-archive-sorted-sha256-16@1	0d48fe516cd3e770	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 1943mii	crc32-archive-sorted-sha256-16@1	d5500e5aa886cd0f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 1944	crc32-archive-sorted-sha256-16@1	5794cabf9e380532	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+1944	crc32-archive-sorted-sha256-16@1	5794cabf9e380532	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 1944j	crc32-archive-sorted-sha256-16@1	2ddd79e7e290fee4	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 1945kiii	crc32-archive-sorted-sha256-16@1	d12d5ea88409a2f2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 19xx	crc32-archive-sorted-sha256-16@1	7441a39803a099db	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+19xx	crc32-archive-sorted-sha256-16@1	7441a39803a099db	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 19xxjr2	crc32-archive-sorted-sha256-16@1	4909142e98b0086f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 19xxjr2	crc32-archive-sorted-sha256-16@1	4909142e98b0086f	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 1on1gov	crc32-archive-sorted-sha256-16@1	a67199ca94ccfbce	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -19,7 +22,9 @@ romset	hash_algo	hash	core	ok	fails	target	core_build	last_run	source
 3kokushi	crc32-archive-sorted-sha256-16@1	4b87d48f6503deeb	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 3on3dunk	crc32-archive-sorted-sha256-16@1	91090a3d7716c039	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 3wonders	crc32-archive-sorted-sha256-16@1	d0c0350665a007d6	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+3wonders	crc32-archive-sorted-sha256-16@1	d0c0350665a007d6	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 64street	crc32-sorted-sha256-16@1	9b9a9811768878ad	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+64street	crc32-sorted-sha256-16@1	9b9a9811768878ad	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 88games	crc32-archive-sorted-sha256-16@1	f2708524d9b4033b	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 abcop	crc32-archive-sorted-sha256-16@1	e3b43823d2658d5a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 aburner2	crc32-archive-sorted-sha256-16@1	14ca00a803dda224	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -32,17 +37,20 @@ actionhw	crc32-archive-sorted-sha256-16@1	5b5e76ce87e67d63	fbneo	1	0	windows-x64
 adillor	crc32-sorted-sha256-16@1	53663fc217287d69	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 adillor	crc32-sorted-sha256-16@1	53663fc217287d69	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 aerofgt	crc32-archive-sorted-sha256-16@1	df31c3100645776b	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+aerofgt	crc32-archive-sorted-sha256-16@1	df31c3100645776b	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 aerofgts	crc32-archive-sorted-sha256-16@1	711178dec7b34581	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 aerofgts	crc32-archive-sorted-sha256-16@1	711178dec7b34581	mame2003_plus	1	0	windows-x64	b713018	2026-12-28	mdm-20261228
 aerofgts	crc32-sorted-sha256-16@1	98ca5e41088cbd8b	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 agallet	crc32-archive-sorted-sha256-16@1	7dec1ea6bc000465	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 agress	crc32-archive-sorted-sha256-16@1	b2c1f2a91b844ce2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 airass	crc32-archive-sorted-sha256-16@1	a6c6d40c14ecd0aa	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+airass	crc32-archive-sorted-sha256-16@1	a6c6d40c14ecd0aa	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 airattck	crc32-archive-sorted-sha256-16@1	d7b0e25bc732de30	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 airbustr	crc32-archive-sorted-sha256-16@1	ce4185a43c737937	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 airco22b	crc32-sorted-sha256-16@1	26998ed4ca291e9c	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 airco22b	crc32-sorted-sha256-16@1	26998ed4ca291e9c	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 airduel	crc32-archive-sorted-sha256-16@1	009e179988878b8f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+airduel	crc32-archive-sorted-sha256-16@1	009e179988878b8f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 airwolf	crc32-archive-sorted-sha256-16@1	3fd906437a99e033	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 akatana	crc32-archive-sorted-sha256-16@1	ca31f358004db3d1	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 akkanvdr	crc32-archive-sorted-sha256-16@1	c081f0f4943a8cf1	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -67,8 +75,11 @@ androidp	crc32-archive-sorted-sha256-16@1	43f8b333b2de1d25	fbneo	1	0	windows-x64
 angelkds	crc32-archive-sorted-sha256-16@1	a4cd46557261153f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 aodk	crc32-sorted-sha256-16@1	defcec8992b3b8a4	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 aof	crc32-sorted-sha256-16@1	ac7d8f0488984dac	fbneo	2	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+aof	crc32-sorted-sha256-16@1	ac7d8f0488984dac	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 aof2	crc32-sorted-sha256-16@1	0862a99e048098d5	fbneo	2	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+aof2	crc32-sorted-sha256-16@1	0862a99e048098d5	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 aof3	crc32-sorted-sha256-16@1	03f04efd0eeebdb9	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+aof3	crc32-sorted-sha256-16@1	03f04efd0eeebdb9	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 aoh	crc32-archive-sorted-sha256-16@1	96479db4448a4425	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 aquajack	crc32-archive-sorted-sha256-16@1	aaf4e703f06009b1	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 arabfgt	crc32-archive-sorted-sha256-16@1	7be18e4bc64ec903	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -89,6 +100,7 @@ armedf	crc32-archive-sorted-sha256-16@1	dbede46b8ea5a4d2	fbneo	1	0	windows-x64	v
 armwar	crc32-archive-sorted-sha256-16@1	cdb4dcfd6d8291e8	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 armwrest	crc32-archive-sorted-sha256-16@1	8ebf4b2beb4d6455	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 ashura	crc32-archive-sorted-sha256-16@1	89b096239670d7fb	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+ashura	crc32-archive-sorted-sha256-16@1	89b096239670d7fb	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 aso	crc32-archive-sorted-sha256-16@1	c8ed337a7dd146d9	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 asterix	crc32-archive-sorted-sha256-16@1	2821baed04613083	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 astorm	crc32-archive-sorted-sha256-16@1	5d29180220f044dd	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -109,6 +121,7 @@ aurail	crc32-archive-sorted-sha256-16@1	8acc1d122b6c4ca6	fbneo	1	0	windows-x64	v
 avengrgs	crc32-archive-sorted-sha256-16@1	baf3862205919fc2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 avsp	crc32-archive-sorted-sha256-16@1	3240cc7cea415175	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 avsp	crc32-archive-sorted-sha256-16@1	d27527ccb990b70c	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+avsp	crc32-archive-sorted-sha256-16@1	d27527ccb990b70c	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 avspirit	crc32-sorted-sha256-16@1	2a1f7b17074b6048	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 avspu	crc32-archive-sorted-sha256-16@1	4d828f8606a2d8fa	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 backfire	crc32-archive-sorted-sha256-16@1	f03596ef68be3341	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -119,6 +132,7 @@ ballbros	crc32-archive-sorted-sha256-16@1	cd5ac3f0ae55b6eb	fbneo	1	0	windows-x64
 bangball	crc32-archive-sorted-sha256-16@1	6385098fde919902	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 bangbead	crc32-sorted-sha256-16@1	1bd701ac66dc06c1	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 bankp	crc32-archive-sorted-sha256-16@1	d8be3da072199781	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+barek2ch	crc32-sorted-sha256-16@1	72f1989ee99b8654	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228-emuelec
 baryon	crc32-archive-sorted-sha256-16@1	8e3bee17aaa56042	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 batcir	crc32-archive-sorted-sha256-16@1	697f8646d4783b73	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 batman	crc32-archive-sorted-sha256-16@1	5b207a5d33a30304	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -151,6 +165,7 @@ biomtoy	crc32-archive-sorted-sha256-16@1	48b3c81a23bb89a1	fbneo	1	0	windows-x64	
 bionicc	crc32-archive-sorted-sha256-16@1	00d64ac9622d6493	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 bioship	crc32-sorted-sha256-16@1	62fd38251aad5ad2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 bishi	crc32-archive-sorted-sha256-16@1	22cbcdbb5f1ba489	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+bk3ssrmb	crc32-sorted-sha256-16@1	acaaa518355d42de	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228-emuelec
 bladestl	crc32-archive-sorted-sha256-16@1	f6f4cffcaf7abd3f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 blandia	crc32-archive-sorted-sha256-16@1	9592f46f78fea063	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 blandia	crc32-sorted-sha256-16@1	f68255cb1de9a5ae	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -219,6 +234,7 @@ cameltryj	crc32-archive-sorted-sha256-16@1	d3dc3cff87404a4d	mamearcade	1	0	andro
 captaven	crc32-archive-sorted-sha256-16@1	01d43dfb66dbf2c3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 captcomm	crc32-archive-sorted-sha256-16@1	1945225fc2a01d35	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 captcomm	crc32-archive-sorted-sha256-16@1	dad555eeb2df0342	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+captcomm	crc32-archive-sorted-sha256-16@1	e8bfc83de2cf95b5	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 captcomm	crc32-sorted-sha256-16@1	b3e1530e017fcf13	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 captcommc	crc32-archive-sorted-sha256-16@1	d54942de9d488cc9	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 captcommr1	crc32-archive-sorted-sha256-16@1	dc2885b808378a76	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -226,6 +242,7 @@ captflag	crc32-sorted-sha256-16@1	2006055acb5873cb	mamearcade	1	0	android-v8a		2
 captflag	crc32-sorted-sha256-16@1	2006055acb5873cb	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 carket	crc32-archive-sorted-sha256-16@1	d975fad788c90948	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 cawing	crc32-archive-sorted-sha256-16@1	f26b755f2bb74dac	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+cawing	crc32-archive-sorted-sha256-16@1	f26b755f2bb74dac	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 cbaj	crc32-archive-sorted-sha256-16@1	798d86c9d1f593e8	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 cbaj	crc32-archive-sorted-sha256-16@1	798d86c9d1f593e8	mame2003_plus	1	0	windows-x64	b713018	2026-12-28	mdm-20261228
 cbaj	crc32-sorted-sha256-16@1	210dfa9c588372db	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
@@ -233,6 +250,7 @@ cbasebal	crc32-archive-sorted-sha256-16@1	c9f1c9efc66f87d5	mamearcade	1	0	window
 cbasebal	crc32-sorted-sha256-16@1	c9f1c9efc66f87d5	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 cbombers	crc32-archive-sorted-sha256-16@1	2e353a9cdb44ef67	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 cbuster	crc32-archive-sorted-sha256-16@1	a23793d9a950b18e	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+cbuster	crc32-archive-sorted-sha256-16@1	a23793d9a950b18e	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 cclimbr2	crc32-archive-sorted-sha256-16@1	1ed379fa1c0b93b1	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 champwr	crc32-archive-sorted-sha256-16@1	abd70f82e71bde90	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 charlien	crc32-archive-sorted-sha256-16@1	4617d8bb1949c6b0	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -245,11 +263,16 @@ choko	crc32-archive-sorted-sha256-16@1	00ae5a2bf1a68cb5	fbneo	1	0	windows-x64	v1
 chopper	crc32-archive-sorted-sha256-16@1	17124bb4d419e76d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 chukatai	crc32-archive-sorted-sha256-16@1	a0c28aecbe2c3c55	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 cischeat	crc32-archive-sorted-sha256-16@1	8ea7a00930fd77cf	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+cjddz	crc32-sorted-sha256-16@1	157aa818e2b826a7	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
+cjddzlf	crc32-sorted-sha256-16@1	37824d7a7ea023f4	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
+cjddzp	crc32-sorted-sha256-16@1	6832f9b9f5531b85	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
+cjtljp	crc32-sorted-sha256-16@1	53d27ecc15048c83	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 cleopatr	crc32-archive-sorted-sha256-16@1	eb6860e1dbb16f73	mamearcade	2	0	android-v8a		2026-12-25	arcade-pegasus-mame
 cleopatr	crc32-archive-sorted-sha256-16@1	eb6860e1dbb16f73	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 cltchitr	crc32-archive-sorted-sha256-16@1	b14d58605cbf0562	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 cnbe	crc32-archive-sorted-sha256-16@1	87858781de8cfbc4	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 cninja	crc32-archive-sorted-sha256-16@1	f2bc2544ffd9a0db	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+cninja	crc32-archive-sorted-sha256-16@1	f2bc2544ffd9a0db	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 colmns97	crc32-sorted-sha256-16@1	3f66d8430b7bf556	fbneo	0	1	android-v8a		2026-12-25	arcade-pegasus-mame
 colmns97	crc32-sorted-sha256-16@1	3f66d8430b7bf556	mame2003_plus	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 colmns97	crc32-sorted-sha256-16@1	3f66d8430b7bf556	mame2003_plus	1	0	windows-x64	b713018	2026-12-28	mdm-20261228
@@ -261,6 +284,7 @@ commando	crc32-archive-sorted-sha256-16@1	e6625635966aefde	fbneo	1	0	windows-x64
 commandw	crc32-archive-sorted-sha256-16@1	5dc31e02352a0bda	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 contcirc	crc32-archive-sorted-sha256-16@1	eba12d1a7dc90818	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 contra	crc32-archive-sorted-sha256-16@1	e3dde6278b262e4f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+contra	crc32-archive-sorted-sha256-16@1	e3dde6278b262e4f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 contraj	crc32-archive-sorted-sha256-16@1	174092d39135840f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 contraj	crc32-archive-sorted-sha256-16@1	174092d39135840f	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 cookbib	crc32-archive-sorted-sha256-16@1	37315b93aa2e02a3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -288,6 +312,7 @@ countryc	crc32-archive-sorted-sha256-16@1	ed1119987d27a488	mamearcade	1	0	window
 countryc	crc32-sorted-sha256-16@1	ed1119987d27a488	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 cphd	crc32-archive-sorted-sha256-16@1	727f2ea43fc49e96	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 crazywar	crc32-archive-sorted-sha256-16@1	b2e31d9749ea692c	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+crimec	crc32-archive-sorted-sha256-16@1	118ea716c7967359	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 crimec	crc32-archive-sorted-sha256-16@1	a3f7deb8e1d3cdd9	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 crimfght	crc32-archive-sorted-sha256-16@1	e68686c73b1006ac	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 crkdown	crc32-archive-sorted-sha256-16@1	0c110b5472264ab6	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -331,11 +356,13 @@ dariusg	crc32-archive-sorted-sha256-16@1	63a1670238f28c98	fbneo	1	0	windows-x64	
 dariusgx	crc32-archive-sorted-sha256-16@1	2691a611db47162c	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 darkedge	crc32-archive-sorted-sha256-16@1	141910e146f86c92	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 darkseal	crc32-archive-sorted-sha256-16@1	5f9b69672bee75d5	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+darkseal	crc32-archive-sorted-sha256-16@1	5f9b69672bee75d5	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 darktowr	crc32-archive-sorted-sha256-16@1	370c4ad4428ca1d0	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dbldynj	crc32-archive-sorted-sha256-16@1	4efe91fbecec1784	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dblewing	crc32-archive-sorted-sha256-16@1	e512e4fced2861d5	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dbreed	crc32-archive-sorted-sha256-16@1	b86fd001301554ba	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dbz	crc32-archive-sorted-sha256-16@1	8f20c3adfd71adb0	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+dbz	crc32-archive-sorted-sha256-16@1	8f20c3adfd71adb0	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 dbz	crc32-archive-sorted-sha256-16@1	de9ad08bd77eb8c3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dbz2	crc32-archive-sorted-sha256-16@1	16e9f274be4d6487	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dbz2	crc32-archive-sorted-sha256-16@1	1e1440c230232f50	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -344,6 +371,7 @@ dcclub	crc32-archive-sorted-sha256-16@1	f7ea3fc345b6f4e8	fbneo	1	0	windows-x64	v
 dcon	crc32-archive-sorted-sha256-16@1	ec425b8b7d7682f3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 ddcrew	crc32-archive-sorted-sha256-16@1	04434e3b285a5766	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 ddonpach	crc32-archive-sorted-sha256-16@1	a09498d652fa0672	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+ddonpach	crc32-archive-sorted-sha256-16@1	a09498d652fa0672	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 ddp2101c	crc32-archive-sorted-sha256-16@1	903b8da2d2d7c412	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 ddp3	crc32-archive-sorted-sha256-16@1	ace1713be4c4ddf5	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 ddpdfk	crc32-archive-sorted-sha256-16@1	9a157f76b03195af	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -353,10 +381,14 @@ ddpdojt	crc32-archive-sorted-sha256-16@1	97d32bd7265884a7	mamearcade	1	0	windows
 ddpdojt	crc32-sorted-sha256-16@1	97d32bd7265884a7	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 ddpsdoj	crc32-archive-sorted-sha256-16@1	c766f2a982d40ccf	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 ddragon	crc32-archive-sorted-sha256-16@1	8ae16a134069fe7a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+ddragon	crc32-archive-sorted-sha256-16@1	8ae16a134069fe7a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 ddragon2	crc32-archive-sorted-sha256-16@1	bfee66bfb01ab3f6	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+ddragon2	crc32-archive-sorted-sha256-16@1	bfee66bfb01ab3f6	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 ddragon3	crc32-archive-sorted-sha256-16@1	2c78dd46052ec7c8	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+ddragon3	crc32-archive-sorted-sha256-16@1	2c78dd46052ec7c8	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 ddribble	crc32-archive-sorted-sha256-16@1	c8ba1649365f228c	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 ddsom	crc32-archive-sorted-sha256-16@1	317c154b16431978	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+ddsom	crc32-archive-sorted-sha256-16@1	317c154b16431978	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 ddsom	crc32-archive-sorted-sha256-16@1	473a40aa34875f5a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 ddsomj	crc32-archive-sorted-sha256-16@1	f86289fa01ca51df	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 ddsomjc	crc32-archive-sorted-sha256-16@1	f86289fa01ca51df	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -389,6 +421,7 @@ dietgo	crc32-sorted-sha256-16@1	c5f4ce016f50ecda	mame2003_plus	1	0	windows-x64	b
 dimahoo	crc32-archive-sorted-sha256-16@1	bf51803cb56e0d22	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dino	crc32-archive-sorted-sha256-16@1	2e14c73c7fbadc4a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dino	crc32-archive-sorted-sha256-16@1	306b7e5bb74ac113	fbneo	4	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+dino	crc32-archive-sorted-sha256-16@1	aafdfa99048aa875	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 dinorex	crc32-archive-sorted-sha256-16@1	266eac75ef16f842	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dirtfoxj	crc32-sorted-sha256-16@1	cc16dcc8fb77918a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 djboy	crc32-archive-sorted-sha256-16@1	99b01c9824c8e162	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -404,6 +437,7 @@ dondokod	crc32-archive-sorted-sha256-16@1	e85ed60d56665610	fbneo	1	0	windows-x64
 dondokodj	crc32-archive-sorted-sha256-16@1	ea809c6420855ea3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dondokodj	crc32-archive-sorted-sha256-16@1	ea809c6420855ea3	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 donpachi	crc32-archive-sorted-sha256-16@1	8223ad677b174558	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+donpachi	crc32-archive-sorted-sha256-16@1	8223ad677b174558	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 doubledr	crc32-sorted-sha256-16@1	b6e94de44c5e09bb	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 downtown	crc32-archive-sorted-sha256-16@1	4dad680a8c40169d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dragnblz	crc32-archive-sorted-sha256-16@1	5b29f7af3230895d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -430,6 +464,7 @@ dunkshot	crc32-archive-sorted-sha256-16@1	820c1d1138b49d65	fbneo	1	0	windows-x64
 dw	crc32-archive-sorted-sha256-16@1	35f3ccee3567677a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dw2001	crc32-archive-sorted-sha256-16@1	203b98ebd8c05f3f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dynablst	crc32-archive-sorted-sha256-16@1	c3636d9b1d4fe92f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+dynablst	crc32-archive-sorted-sha256-16@1	c3636d9b1d4fe92f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 dynabomb	crc32-archive-sorted-sha256-16@1	7ece447a71afcb03	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 dynagear	crc32-archive-sorted-sha256-16@1	ce35b993c06ab3f3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 eaglshot	crc32-archive-sorted-sha256-16@1	9458237c8bcce9df	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -480,10 +515,14 @@ fantzn2	crc32-archive-sorted-sha256-16@1	fc1c2e3b78a38cde	fbneo	1	0	windows-x64	
 fantzone	crc32-archive-sorted-sha256-16@1	e76a2835da429a77	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 fastlane	crc32-archive-sorted-sha256-16@1	1d1c855633567439	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 fatfury3	crc32-sorted-sha256-16@1	9c88e522cea34830	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+fatfury3	crc32-sorted-sha256-16@1	9c88e522cea34830	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 feversos	crc32-archive-sorted-sha256-16@1	6a0ca943cf4069b0	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+ffight	crc32-archive-sorted-sha256-16@1	3562df2fa3373602	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 ffight	crc32-archive-sorted-sha256-16@1	8e2949921818aaef	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+ffight2b	crc32-sorted-sha256-16@1	a369b940ef6aeddb	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228-emuelec
 ffight3b	crc32-archive-sorted-sha256-16@1	a38b674f6f022783	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 ffight3b	crc32-archive-sorted-sha256-16@1	a38b674f6f022783	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
+ffight3b	crc32-archive-sorted-sha256-16@1	a38b674f6f022783	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228-emuelec
 ffightae	crc32-archive-sorted-sha256-16@1	4fa7d17bf248f6ae	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 ffightaec2	crc32-archive-sorted-sha256-16@1	02038b1c2b8b9075	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 ffightaemgc	crc32-archive-sorted-sha256-16@1	befad52bc0e17fa3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -506,6 +545,7 @@ finalb	crc32-archive-sorted-sha256-16@1	c226e7fd0326f22d	fbneo	1	0	windows-x64	v
 finehour	crc32-sorted-sha256-16@1	97b32ddc93657fef	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 firehawk	crc32-archive-sorted-sha256-16@1	ad16e514845eb92f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 fireshrk	crc32-archive-sorted-sha256-16@1	34dacc464e0937d9	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+fireshrk	crc32-archive-sorted-sha256-16@1	34dacc464e0937d9	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 firetrap	crc32-archive-sorted-sha256-16@1	2df1f3ea08ef8e9c	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 fishfren	crc32-sorted-sha256-16@1	b15201a0cf954945	fbneo	0	1	android-v8a		2026-12-25	arcade-pegasus-mame
 fishfren	crc32-sorted-sha256-16@1	b15201a0cf954945	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -570,10 +610,12 @@ gekiridn	crc32-archive-sorted-sha256-16@1	9086f641f98c822c	fbneo	1	0	windows-x64
 gekiridnj	crc32-archive-sorted-sha256-16@1	f35f838af8d9b8d9	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 gekiridnj	crc32-archive-sorted-sha256-16@1	f35f838af8d9b8d9	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 gemini	crc32-archive-sorted-sha256-16@1	ee7ded27f1eb1990	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+gemini	crc32-archive-sorted-sha256-16@1	ee7ded27f1eb1990	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 genpeitd	crc32-archive-sorted-sha256-16@1	af7bc01c87c1ba17	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 gforce2	crc32-archive-sorted-sha256-16@1	8b3f5be78b035e08	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 gground	crc32-archive-sorted-sha256-16@1	6ec776af2d234267	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 ghouls	crc32-archive-sorted-sha256-16@1	69d177e2fc8ce660	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+ghouls	crc32-archive-sorted-sha256-16@1	69d177e2fc8ce660	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 ghox	crc32-archive-sorted-sha256-16@1	47d10f813e7147de	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 gigandes	crc32-archive-sorted-sha256-16@1	a4021f8629195e1d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 gigas	crc32-archive-sorted-sha256-16@1	23b261a9a822cb07	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -599,6 +641,7 @@ godzilla	crc32-archive-sorted-sha256-16@1	34e50f007acc3671	fbneo	1	0	windows-x64
 goindol	crc32-archive-sorted-sha256-16@1	cd32aaa87ffefdc8	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 goldmedl	crc32-archive-sorted-sha256-16@1	ff288636631cb528	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 goldnaxe	crc32-archive-sorted-sha256-16@1	04f2402ee10e1392	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+goldnaxe	crc32-archive-sorted-sha256-16@1	04f2402ee10e1392	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 gotcha	crc32-archive-sorted-sha256-16@1	8f3eab486e521aee	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 gradius	crc32-archive-sorted-sha256-16@1	ab626df37b70ffcb	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 gradius2	crc32-archive-sorted-sha256-16@1	53a94b3428efae2a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -649,8 +692,10 @@ gunfrontj	crc32-archive-sorted-sha256-16@1	29bae9a7d96a1a54	fbneo	1	0	windows-x6
 gunfrontj	crc32-archive-sorted-sha256-16@1	29bae9a7d96a1a54	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 gunlock	crc32-archive-sorted-sha256-16@1	b064789406d4589b	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 gunmast	crc32-archive-sorted-sha256-16@1	8a01f39c88884f34	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+gunmast	crc32-archive-sorted-sha256-16@1	8a01f39c88884f34	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 gunnail	crc32-archive-sorted-sha256-16@1	c2be578da53f9fde	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 gunsmoke	crc32-archive-sorted-sha256-16@1	75cd441e16379212	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+gunsmoke	crc32-archive-sorted-sha256-16@1	75cd441e16379212	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 guwange	crc32-archive-sorted-sha256-16@1	e272b7bb80d37e17	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 gwarj	crc32-sorted-sha256-16@1	c8b718a4a8b6914d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 hachamfb	crc32-sorted-sha256-16@1	5e8258b11beae988	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -671,6 +716,7 @@ hardhea2	crc32-archive-sorted-sha256-16@1	6714b64ad9db1b27	fbneo	1	0	windows-x64
 hardhead	crc32-archive-sorted-sha256-16@1	6ad9238b79e14fb3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 hbarrel	crc32-archive-sorted-sha256-16@1	258b7bd5a585a3d2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 hcastle	crc32-archive-sorted-sha256-16@1	0b8e7b2f05e191d2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+hcastle	crc32-archive-sorted-sha256-16@1	0b8e7b2f05e191d2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 headonch	crc32-archive-sorted-sha256-16@1	897a0eefa356e435	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 heatbrl	crc32-archive-sorted-sha256-16@1	1ba924d1eb704c78	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 hedpanic	crc32-archive-sorted-sha256-16@1	ee6f8d4119a8c4c9	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -685,6 +731,7 @@ hiimpact	crc32-archive-sorted-sha256-16@1	49d0ba93a134c83f	fbneo	1	0	windows-x64
 hippodrm	crc32-archive-sorted-sha256-16@1	8ab17669ba5d22fa	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 hitice	crc32-archive-sorted-sha256-16@1	cefb09a967a4e135	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 hook	crc32-archive-sorted-sha256-16@1	a897ee69a7c91850	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+hook	crc32-archive-sorted-sha256-16@1	d5a35924f0056406	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 hookj	crc32-sorted-sha256-16@1	8b07d31c88bdb8a8	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 hooku	crc32-sorted-sha256-16@1	e6ac331c371655c4	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 hoops96	crc32-archive-sorted-sha256-16@1	8c7a378cfac4b4a2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -725,6 +772,7 @@ inyourfa	crc32-archive-sorted-sha256-16@1	8043576cf12eee30	fbneo	1	0	windows-x64
 ironfort	crc32-archive-sorted-sha256-16@1	d0e7eea90beb37ea	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 irrmaze	crc32-archive-sorted-sha256-16@1	0a4ebee1f17cf97a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 jackal	crc32-archive-sorted-sha256-16@1	aa26149f80208460	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+jackal	crc32-archive-sorted-sha256-16@1	aa26149f80208460	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 jailbrek	crc32-archive-sorted-sha256-16@1	a299b95a0e8010b2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 jchan	crc32-archive-sorted-sha256-16@1	6ce1dc917ea8ccca	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 jchan	crc32-archive-sorted-sha256-16@1	ab236f1141e32ae9	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -733,6 +781,7 @@ jchana	crc32-archive-sorted-sha256-16@1	e313377c097cd15c	fbneo	1	0	windows-x64	v
 jitsupro	crc32-archive-sorted-sha256-16@1	fe239ad842c6a881	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 jjsquawk	crc32-archive-sorted-sha256-16@1	43f044805a66870d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 joemacr	crc32-archive-sorted-sha256-16@1	d776989d680a452a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+joemacr	crc32-archive-sorted-sha256-16@1	d776989d680a452a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 jojo	crc32-archive-sorted-sha256-16@1	2f39364449ab00de	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 jongbou	crc32-sorted-sha256-16@1	5ed5d0c850a7d29f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 jongbou	crc32-sorted-sha256-16@1	5ed5d0c850a7d29f	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
@@ -754,6 +803,7 @@ keroppi	crc32-archive-sorted-sha256-16@1	cd6527772b03b14f	fbneo	1	0	windows-x64	
 ket	crc32-archive-sorted-sha256-16@1	f465e404842acf6f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 kf10thep	crc32-archive-sorted-sha256-16@1	e921bf529f06ac15	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 killbld	crc32-sorted-sha256-16@1	0672a84a98188586	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+killbld	crc32-sorted-sha256-16@1	0672a84a98188586	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 killbldp	crc32-sorted-sha256-16@1	ac87abe433522f48	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 kingdmgp	crc32-archive-sorted-sha256-16@1	c37b9879bd55e097	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 kingdrbb	crc32-archive-sorted-sha256-16@1	a33fe5e744f52e4a	fbneo	0	1	android-v8a		2026-12-25	arcade-pegasus-mame
@@ -773,6 +823,7 @@ knightb	crc32-archive-sorted-sha256-16@1	3e295be6b9fabc31	mame2010	1	0	android-v
 knightb	crc32-archive-sorted-sha256-16@1	3e295be6b9fabc31	mamearcade	0	1	android-v8a		2026-12-25	arcade-pegasus-mame
 knights	crc32-archive-sorted-sha256-16@1	461385947774d017	fbneo	2	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 knights	crc32-archive-sorted-sha256-16@1	84df001bbbff0047	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+knights	crc32-archive-sorted-sha256-16@1	84df001bbbff0047	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 knightsc	crc32-archive-sorted-sha256-16@1	75e16c0513720d1f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 kod	crc32-archive-sorted-sha256-16@1	0ca8a802054ccdb2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 kof2000	crc32-sorted-sha256-16@1	bed4c53f3403e2de	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -799,9 +850,12 @@ kof98umh	crc32-archive-sorted-sha256-16@1	9c6a041ebc23324d	mamearcade	1	0	window
 kof98umh	crc32-sorted-sha256-16@1	9c6a041ebc23324d	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 kof99ka	crc32-archive-sorted-sha256-16@1	5c511c25c219180d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 kotm	crc32-sorted-sha256-16@1	4c2f37152585ae20	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+kov2	crc32-archive-sorted-sha256-16@1	13039f06be3f65c2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 kov2	crc32-archive-sorted-sha256-16@1	4ed35a6b9618f5bb	fbneo	2	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 kov2nl	crc32-archive-sorted-sha256-16@1	025839922032c317	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
+kov2nl	crc32-archive-sorted-sha256-16@1	a14b7b0248454862	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228-emuelec
 kov2nl_302cn	crc32-archive-sorted-sha256-16@1	ef7e0d00e1c99c7a	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
+kov2nl_302cn	crc32-archive-sorted-sha256-16@1	ef7e0d00e1c99c7a	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228-emuelec
 kov2nl_302cn	crc32-sorted-sha256-16@1	b4d0a92d4e969593	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 kov2p	crc32-archive-sorted-sha256-16@1	6ace90b0500dcc60	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 kov2p	crc32-archive-sorted-sha256-16@1	c2af8eb49ff2875d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -830,8 +884,11 @@ kyukaidk	crc32-sorted-sha256-16@1	f6b8032c92d82d4e	fbneo	1	0	windows-x64	v1.0.0.
 landmakr	crc32-archive-sorted-sha256-16@1	46ca7f39a2a0ebda	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 landmakrj	crc32-archive-sorted-sha256-16@1	83eb3ebc103ee613	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 landmakrj	crc32-archive-sorted-sha256-16@1	83eb3ebc103ee613	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
+lanmao	crc32-archive-sorted-sha256-16@1	984edfe10f741e30	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 lastblad	crc32-sorted-sha256-16@1	f82bfef25ffb8bf3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+lastblad	crc32-sorted-sha256-16@1	f82bfef25ffb8bf3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 lastbld2	crc32-sorted-sha256-16@1	92ddf28473e12f56	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+lastbld2	crc32-sorted-sha256-16@1	92ddf28473e12f56	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 lastday	crc32-archive-sorted-sha256-16@1	64743363aa96ef73	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 lastduel	crc32-archive-sorted-sha256-16@1	67fd43622dcd3a93	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 lastkm	crc32-archive-sorted-sha256-16@1	4cb8c647945567ac	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -848,11 +905,15 @@ legion	crc32-archive-sorted-sha256-16@1	f55a3add368b89a8	fbneo	1	0	windows-x64	v
 legionna	crc32-archive-sorted-sha256-16@1	9d9875547f46d437	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 lethalth	crc32-sorted-sha256-16@1	f4168dfe6a26e027	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 lgtnfght	crc32-archive-sorted-sha256-16@1	e50ffd5ae24a67c3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+lhzb3sjb	crc32-sorted-sha256-16@1	b9a72873960a6c47	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
+lhzb4	crc32-sorted-sha256-16@1	26e2b14fffbb41f6	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
+lhzb4dhb	crc32-sorted-sha256-16@1	3872cf6ae8b797fb	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 lightbr	crc32-archive-sorted-sha256-16@1	f60212d2e99f3492	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 lightbrj	crc32-archive-sorted-sha256-16@1	0c13c8c454bf1413	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 lightbrj	crc32-archive-sorted-sha256-16@1	0c13c8c454bf1413	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 liquidk	crc32-archive-sorted-sha256-16@1	571cddbe1f637b69	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 lkage	crc32-archive-sorted-sha256-16@1	268399374447eab1	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+lkage	crc32-archive-sorted-sha256-16@1	268399374447eab1	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 lkage	crc32-archive-sorted-sha256-16@1	268399374447eab1	mame2003_plus	1	0	windows-x64	b713018	2026-12-28	mdm-20261228
 lkage	crc32-archive-sorted-sha256-16@1	3f868696bba9b784	fbneo	0	1	android-v8a		2026-12-25	arcade-pegasus-mame
 lkage	crc32-archive-sorted-sha256-16@1	3f868696bba9b784	mame2003_plus	0	1	android-v8a		2026-12-25	arcade-pegasus-mame
@@ -864,6 +925,7 @@ loderndf	crc32-archive-sorted-sha256-16@1	6f2e777070eb127f	fbneo	1	0	windows-x64
 logicpr2	crc32-archive-sorted-sha256-16@1	dc794a2ee58fabb3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 loht	crc32-archive-sorted-sha256-16@1	7f2061c039069541	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 lsasquad	crc32-archive-sorted-sha256-16@1	b052d186d917eba8	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+lthyp	crc32-sorted-sha256-16@1	b947cee24fc9a145	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 lwings	crc32-archive-sorted-sha256-16@1	6348ece5f970c56e	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 machbrkr	crc32-sorted-sha256-16@1	b443c0786729a49a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 macross	crc32-sorted-sha256-16@1	49fc21a40b3d3017	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -900,10 +962,13 @@ megablst	crc32-sorted-sha256-16@1	b15dbe7bacf9d5ed	fbneo	1	0	windows-x64	v1.0.0.
 megablstj	crc32-archive-sorted-sha256-16@1	d36e3b51c83f1511	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 megablstj	crc32-archive-sorted-sha256-16@1	d36e3b51c83f1511	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 megaman	crc32-archive-sorted-sha256-16@1	ecac235f6e7fd98c	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+megaman	crc32-archive-sorted-sha256-16@1	ecac235f6e7fd98c	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 megaman2	crc32-archive-sorted-sha256-16@1	aedf1e73b4393512	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+megaman2	crc32-archive-sorted-sha256-16@1	aedf1e73b4393512	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 megaphx	crc32-archive-sorted-sha256-16@1	600eb027a716e18a	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 megaphx	crc32-sorted-sha256-16@1	600eb027a716e18a	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 mercs	crc32-archive-sorted-sha256-16@1	5837bee8a9384d0f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+mercs	crc32-archive-sorted-sha256-16@1	5837bee8a9384d0f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 mercsc	crc32-archive-sorted-sha256-16@1	14e0abada94d456d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 metafox	crc32-archive-sorted-sha256-16@1	1fff870c96c71667	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 metalb	crc32-archive-sorted-sha256-16@1	7641b7aaea14b373	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -913,7 +978,12 @@ metmqstr	crc32-archive-sorted-sha256-16@1	4342f6874e0af703	fbneo	1	0	windows-x64
 mfjump	crc32-archive-sorted-sha256-16@1	9f0286e5b47f9ef5	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 mfjump	crc32-archive-sorted-sha256-16@1	9f0286e5b47f9ef5	mame2003_plus	1	0	windows-x64	b713018	2026-12-28	mdm-20261228
 mfjump	crc32-sorted-sha256-16@1	a03af3f6d810f1d5	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
+mgcs	crc32-sorted-sha256-16@1	958db8729f1b8a32	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
+mgcs3	crc32-sorted-sha256-16@1	56233848e3d7aa07	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
+mgdh	crc32-sorted-sha256-16@1	9b10e954d92b47d4	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
+mgzz	crc32-sorted-sha256-16@1	280117dd45a12164	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 mia	crc32-archive-sorted-sha256-16@1	bfbc0411f7556c5d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+mia	crc32-archive-sorted-sha256-16@1	bfbc0411f7556c5d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 midnrun	crc32-archive-sorted-sha256-16@1	4e8bcc87544b04bf	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 midnrun	crc32-sorted-sha256-16@1	40d7265b4d243101	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 midres	crc32-archive-sorted-sha256-16@1	8b6027d9b205f1b8	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -921,6 +991,7 @@ mirninja	crc32-sorted-sha256-16@1	cfaad70b5c8442fe	fbneo	1	0	windows-x64	v1.0.0.
 misncrft	crc32-archive-sorted-sha256-16@1	c6cb6ab2600ad091	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 mizubaku	crc32-archive-sorted-sha256-16@1	1de3a896b4965aa5	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 mizubaku	crc32-archive-sorted-sha256-16@1	1de3a896b4965aa5	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
+mjelctrn	crc32-sorted-sha256-16@1	9d2e725931014cd4	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 mk4	crc32-sorted-sha256-16@1	2455984ef275fc23	fbneo	0	1	android-v8a		2026-12-25	arcade-pegasus-mame
 mk4	crc32-sorted-sha256-16@1	2455984ef275fc23	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 mk4	crc32-sorted-sha256-16@1	2455984ef275fc23	mame2003_plus	0	1	android-v8a		2026-12-25	arcade-pegasus-mame
@@ -936,6 +1007,8 @@ moremore	crc32-archive-sorted-sha256-16@1	321b24dc070e3915	fbneo	1	0	windows-x64
 moremorp	crc32-archive-sorted-sha256-16@1	b90a6960f39635eb	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 motoraid	crc32-archive-sorted-sha256-16@1	8ad00bc4602efdb6	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 motoraid	crc32-sorted-sha256-16@1	70d7c50604195f15	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
+mp_gaxe2	crc32-sorted-sha256-16@1	41b08d2a20a97e88	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
+mp_gaxe2	crc32-sorted-sha256-16@1	41b08d2a20a97e88	mame2003_plus	1	0	windows-x64	b713018	2026-12-28	mdm-20261228-emuelec
 mpang	crc32-archive-sorted-sha256-16@1	ab4d78d14db8f012	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 mrdrillr	crc32-archive-sorted-sha256-16@1	00489c5aa9fef604	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 mrdrillr	crc32-sorted-sha256-16@1	cace1db7fda1e4a8	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
@@ -951,12 +1024,14 @@ mtwins	crc32-archive-sorted-sha256-16@1	2630fe13b011c973	fbneo	1	0	windows-x64	v
 mugsmash	crc32-archive-sorted-sha256-16@1	ef1913cde7f788b8	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 mushitam	crc32-archive-sorted-sha256-16@1	eea72797dfb149f6	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 mustang	crc32-archive-sorted-sha256-16@1	3fc9153a7bb99724	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+mustang	crc32-archive-sorted-sha256-16@1	3fc9153a7bb99724	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 mutnat	crc32-sorted-sha256-16@1	b7d98e2b884a2fd1	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 mvp	crc32-archive-sorted-sha256-16@1	9677d834a77d0386	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 mvsc	crc32-archive-sorted-sha256-16@1	0e81f5e4dfafe927	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 mvsc	crc32-archive-sorted-sha256-16@1	107e30285589e719	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 mvscu	crc32-archive-sorted-sha256-16@1	535463ec7f24cbb4	fbneo	2	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 mwalk	crc32-archive-sorted-sha256-16@1	1e56a79a7c450953	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+mxsqy	crc32-sorted-sha256-16@1	a913e44dfa5598bc	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 mysticri	crc32-archive-sorted-sha256-16@1	9fbeeea3a10813e2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 mystwarr	crc32-archive-sorted-sha256-16@1	f5b419d02f9f09a5	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 narc	crc32-archive-sorted-sha256-16@1	3e79c9e5be2b6385	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -1001,6 +1076,7 @@ offroadc	crc32-archive-sorted-sha256-16@1	bd62d59a6ed75c83	mamearcade	0	1	androi
 offroadt	crc32-archive-sorted-sha256-16@1	fb0c3702310c1265	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 offroadt	crc32-sorted-sha256-16@1	e999ff3f14ab1ccd	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 olds	crc32-archive-sorted-sha256-16@1	8602cfea628c36a7	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+olds	crc32-sorted-sha256-16@1	a470ad019998fc1a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 olds100a	crc32-archive-sorted-sha256-16@1	5ba4492d4ad506e9	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 olds100a	crc32-archive-sorted-sha256-16@1	dbcc043375bb3531	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 olds103t	crc32-archive-sorted-sha256-16@1	2f30d5b9b8602be6	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -1014,6 +1090,8 @@ ooparts	crc32-archive-sorted-sha256-16@1	a105c0ba57371f82	fbneo	1	0	windows-x64	
 openice	crc32-archive-sorted-sha256-16@1	de87dc451cf9de09	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 ordyne	crc32-archive-sorted-sha256-16@1	3b8007d6fb99fc19	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 orleg2	crc32-archive-sorted-sha256-16@1	04fc2f5153070270	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
+orleg2	crc32-archive-sorted-sha256-16@1	54bd10a58d2457de	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228-emuelec
+orleg2_104cn	crc32-archive-sorted-sha256-16@1	4871f879e0b89a28	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228-emuelec
 orleg2_104cn	crc32-archive-sorted-sha256-16@1	cd119530b02fdd22	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 orleg2_104cn	crc32-sorted-sha256-16@1	8d8568347983de78	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 orlegend	crc32-sorted-sha256-16@1	a69a7e554a0c96b3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -1028,6 +1106,7 @@ othellos	crc32-sorted-sha256-16@1	2fa109d49db9e651	mamearcade	0	1	android-v8a		2
 outfxies	crc32-archive-sorted-sha256-16@1	981d616cde460baf	mame2003_plus	1	0	windows-x64	b713018	2026-12-28	mdm-20261228
 outrun	crc32-archive-sorted-sha256-16@1	30a0fe2a430a0fd6	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 outzone	crc32-archive-sorted-sha256-16@1	223a15a0b3b7b21d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+outzone	crc32-archive-sorted-sha256-16@1	223a15a0b3b7b21d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 p47	crc32-archive-sorted-sha256-16@1	057b2e73a1d43a4a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 p47aces	crc32-archive-sorted-sha256-16@1	6ca2b982ee8c98b0	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 paddlema	crc32-sorted-sha256-16@1	e725fa6aad783391	mame2003_plus	1	0	windows-x64	b713018	2026-12-28	mdm-20261228
@@ -1089,7 +1168,9 @@ ppking	crc32-sorted-sha256-16@1	407fe0eccf0f6521	mamearcade	1	0	android-v8a		202
 ppking	crc32-sorted-sha256-16@1	407fe0eccf0f6521	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 ppmast93	crc32-archive-sorted-sha256-16@1	ea0413c74856e85f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 prehisle	crc32-archive-sorted-sha256-16@1	3e693ee9473c0084	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+prehisle	crc32-archive-sorted-sha256-16@1	3e693ee9473c0084	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 preisle2	crc32-sorted-sha256-16@1	50cf71c48c567162	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+preisle2	crc32-sorted-sha256-16@1	50cf71c48c567162	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 prikura	crc32-archive-sorted-sha256-16@1	96352db7a4028dc2	fbneo	0	1	android-v8a		2026-12-25	arcade-pegasus-mame
 prikura	crc32-archive-sorted-sha256-16@1	96352db7a4028dc2	mame2003_plus	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 prikura	crc32-archive-sorted-sha256-16@1	96352db7a4028dc2	mamearcade	0	1	android-v8a		2026-12-25	arcade-pegasus-mame
@@ -1112,6 +1193,7 @@ pulirulaj	crc32-archive-sorted-sha256-16@1	08b51c5796abc49d	fbneo	1	0	windows-x6
 punchout	crc32-archive-sorted-sha256-16@1	83cf4c59f80e6c0b	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 punisher	crc32-archive-sorted-sha256-16@1	4027123367853e6e	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 punisher	crc32-archive-sorted-sha256-16@1	778a5dc4a21d7f10	fbneo	2	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+punisher	crc32-archive-sorted-sha256-16@1	b05d29ccaea1812b	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 punisher	crc32-archive-sorted-sha256-16@1	eb4ccd6d58ec0a46	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 punishrj	crc32-sorted-sha256-16@1	d3a382ed1d5e77fa	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 punkshot	crc32-archive-sorted-sha256-16@1	0eba9d602267ee92	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -1142,11 +1224,14 @@ rackemup	crc32-archive-sorted-sha256-16@1	cf729116f6a102fc	fbneo	1	0	windows-x64
 radm	crc32-archive-sorted-sha256-16@1	c5a3871283ae3e8b	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 radr	crc32-archive-sorted-sha256-16@1	7d63115df07f6450	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 raiden	crc32-archive-sorted-sha256-16@1	8e2a4054ba60c714	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+raiden	crc32-archive-sorted-sha256-16@1	8e2a4054ba60c714	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 raiden2	crc32-archive-sorted-sha256-16@1	79104c9730d62490	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+raiden2	crc32-archive-sorted-sha256-16@1	79104c9730d62490	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 raidendx	crc32-archive-sorted-sha256-16@1	eaf504aae296b28c	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 raimais	crc32-archive-sorted-sha256-16@1	ddc2f74f721aee2f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 rallybik	crc32-archive-sorted-sha256-16@1	01df55911956151e	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 rambo3	crc32-sorted-sha256-16@1	21382f745c0e5bd2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+rambo3	crc32-sorted-sha256-16@1	21382f745c0e5bd2	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 rampage	crc32-archive-sorted-sha256-16@1	27342ed2d1e3552c	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 rastan	crc32-archive-sorted-sha256-16@1	0ae32f1da9612d87	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 raverace	crc32-sorted-sha256-16@1	1c32b06446e97c0f	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
@@ -1218,14 +1303,19 @@ ryukyu	crc32-archive-sorted-sha256-16@1	a731f6c75f7f1d4e	fbneo	1	0	windows-x64	v
 s1945	crc32-archive-sorted-sha256-16@1	d9417bf8c9757621	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 s1945ii	crc32-archive-sorted-sha256-16@1	7661fd7d18fe8d89	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 s1945iii	crc32-archive-sorted-sha256-16@1	a9d7bafe90d38b7b	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+s1945iii	crc32-archive-sorted-sha256-16@1	a9d7bafe90d38b7b	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 s1945p	crc32-sorted-sha256-16@1	fed6555d7b7a0a1a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 sabotenb	crc32-archive-sorted-sha256-16@1	90c97b3452439bc0	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 sailormn	crc32-archive-sorted-sha256-16@1	837df678a548691a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+sailormn	crc32-archive-sorted-sha256-16@1	837df678a548691a	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 saiyugoub2	crc32-archive-sorted-sha256-16@1	c5cc3b64545383f0	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 salamand	crc32-archive-sorted-sha256-16@1	11179d6e263e9168	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 salmndr2	crc32-archive-sorted-sha256-16@1	d8a0c3c33f202d5f	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 salmndr2	crc32-sorted-sha256-16@1	353bbb13b694d0be	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
+salmndr2	crc32-sorted-sha256-16@1	e3e2e365a90d229f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
+salmndr2	crc32-sorted-sha256-16@1	e3e2e365a90d229f	mame2003_plus	1	0	windows-x64	b713018	2026-12-28	mdm-20261228-emuelec
 samsho	crc32-sorted-sha256-16@1	9f6d717bee6a44b3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+samsho	crc32-sorted-sha256-16@1	9f6d717bee6a44b3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 samsho2	crc32-sorted-sha256-16@1	6aaf2b2a0d88f4a6	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 samsho3	crc32-sorted-sha256-16@1	e34644374384c353	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 samsho3h	crc32-archive-sorted-sha256-16@1	2f4e2416e720509d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -1245,11 +1335,13 @@ scfinals	crc32-archive-sorted-sha256-16@1	a3ae7566e41aae97	fbneo	1	0	windows-x64
 schmeisr	crc32-archive-sorted-sha256-16@1	62fdd65859795606	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 sci	crc32-archive-sorted-sha256-16@1	700888efa07f8764	fbneo	2	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 scontra	crc32-archive-sorted-sha256-16@1	8933097910045a90	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+scontra	crc32-archive-sorted-sha256-16@1	8933097910045a90	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 scross	crc32-archive-sorted-sha256-16@1	fec906f5ec3dfa99	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 scross	crc32-sorted-sha256-16@1	a484a5ad2d30b200	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 scudhamm	crc32-archive-sorted-sha256-16@1	dd975b888a658d21	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 sdfight	crc32-archive-sorted-sha256-16@1	47fe7a68756dd5fb	fbneo	2	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 sdgndmps	crc32-archive-sorted-sha256-16@1	b0fb107f298d5e95	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+sdmg2	crc32-sorted-sha256-16@1	17d157a4a180ccab	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 sdojak	crc32-archive-sorted-sha256-16@1	02e047072889bb61	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 seabass	crc32-sorted-sha256-16@1	c7468b9320b48088	fbneo	0	1	android-v8a		2026-12-25	arcade-pegasus-mame
 seabass	crc32-sorted-sha256-16@1	c7468b9320b48088	mame2003_plus	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
@@ -1275,6 +1367,7 @@ sf2accp2	crc32-archive-sorted-sha256-16@1	9ee5226c1c655505	fbneo	1	0	windows-x64
 sf2amf9	crc32-archive-sorted-sha256-16@1	0e3bedd4e47e987d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 sf2ce	crc32-archive-sorted-sha256-16@1	67ca63639e3410f1	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 sf2ce	crc32-archive-sorted-sha256-16@1	a47fddb2032972d8	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+sf2ce	crc32-archive-sorted-sha256-16@1	eebd39bf0fd35fb3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 sf2ceub	crc32-archive-sorted-sha256-16@1	c1a2da0973aabad2	fbneo	2	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 sf2dkot2	crc32-archive-sorted-sha256-16@1	e21f622acd21a053	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 sf2hf	crc32-archive-sorted-sha256-16@1	c32490c66f5b5621	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -1366,6 +1459,8 @@ slammast	crc32-archive-sorted-sha256-16@1	6bd3fe4c1b2ea0ae	fbneo	1	0	windows-x64
 slammast	crc32-sorted-sha256-16@1	99faaac7fabdf1da	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 slapshot	crc32-archive-sorted-sha256-16@1	229ef48984302f7b	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 slipstrm	crc32-archive-sorted-sha256-16@1	837d2e4c91e55ec7	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+slqz2	crc32-sorted-sha256-16@1	9e4d708686c6eb65	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
+slqz3	crc32-sorted-sha256-16@1	31533b8d380123a6	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 slrassltj	crc32-sorted-sha256-16@1	81e1b1e507092da3	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
 slrassltj	crc32-sorted-sha256-16@1	81e1b1e507092da3	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 slspirit	crc32-archive-sorted-sha256-16@1	b743aa9b471fbb36	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -1375,8 +1470,11 @@ smgolf	crc32-sorted-sha256-16@1	9a0bd37842e1365a	mamearcade	1	0	windows-x64	0.28
 sngkace	crc32-archive-sorted-sha256-16@1	38da65a5b5a38091	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 snowboar	crc32-sorted-sha256-16@1	3dcd331a4be19694	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 snowbro2	crc32-archive-sorted-sha256-16@1	344f2c3616556eef	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+snowbro2	crc32-archive-sorted-sha256-16@1	344f2c3616556eef	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 snowbro3	crc32-archive-sorted-sha256-16@1	eeded791b54092be	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+snowbro3	crc32-archive-sorted-sha256-16@1	eeded791b54092be	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 snowbros	crc32-archive-sorted-sha256-16@1	9f32d843e28b478b	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+snowbros	crc32-archive-sorted-sha256-16@1	9f32d843e28b478b	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 sokonuke	crc32-archive-sorted-sha256-16@1	509b8c4f91e7f81e	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 sokyugrt	crc32-sorted-sha256-16@1	203766f9f92140a6	fbneo	0	1	android-v8a		2026-12-25	arcade-pegasus-mame
 sokyugrt	crc32-sorted-sha256-16@1	203766f9f92140a6	mame2003_plus	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
@@ -1514,7 +1612,10 @@ tceptor	crc32-archive-sorted-sha256-16@1	eff20ce1491c1508	fbneo	1	0	windows-x64	
 tcobra2	crc32-archive-sorted-sha256-16@1	9244986f7a7dd787	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 tdfever	crc32-archive-sorted-sha256-16@1	226f9c8f77286765	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 tdfever	crc32-sorted-sha256-16@1	49bc7992cdb20d42	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
+tdragon	crc32-sorted-sha256-16@1	7fac141dedb3bff3	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
+tdragon	crc32-sorted-sha256-16@1	7fac141dedb3bff3	mame2003_plus	1	0	windows-x64	b713018	2026-12-28	mdm-20261228-emuelec
 tdragon2	crc32-archive-sorted-sha256-16@1	090d6d5a29075503	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+tdragon2	crc32-archive-sorted-sha256-16@1	090d6d5a29075503	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 tdragonb	crc32-archive-sorted-sha256-16@1	85fd0a2fde70a372	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 techbowl	crc32-sorted-sha256-16@1	838574276f4b77c5	fbneo	0	1	android-v8a		2026-12-25	arcade-pegasus-mame
 techbowl	crc32-sorted-sha256-16@1	838574276f4b77c5	mame2003_plus	1	0	android-v8a		2026-12-25	arcade-pegasus-mame
@@ -1578,6 +1679,7 @@ tkmmpzdm	crc32-archive-sorted-sha256-16@1	fcfe1f1d50b7f1fe	mamearcade	1	0	androi
 tkmmpzdm	crc32-archive-sorted-sha256-16@1	fcfe1f1d50b7f1fe	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 tmnt	crc32-archive-sorted-sha256-16@1	df54bd45d04c64ea	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 tmnt2	crc32-archive-sorted-sha256-16@1	bb7e70a05205290b	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+tmnt22pu	crc32-archive-sorted-sha256-16@1	81c44a782f49c5a5	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228-emuelec
 tndrcade	crc32-archive-sorted-sha256-16@1	4d1d726fcd0f208f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 tnextspc	crc32-archive-sorted-sha256-16@1	94287d2fb1b76bb9	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 tnk3	crc32-archive-sorted-sha256-16@1	52c9fd65602c0ee7	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -1664,6 +1766,7 @@ victlap	crc32-sorted-sha256-16@1	3a6c182d1f1a1a68	mamearcade	1	0	android-v8a		20
 victlap	crc32-sorted-sha256-16@1	3a6c182d1f1a1a68	mamearcade	1	0	windows-x64	0.289 (unknown)	2026-12-28	mdm-20261228
 victroad	crc32-archive-sorted-sha256-16@1	874c8422cd59fd9c	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 vigilant	crc32-archive-sorted-sha256-16@1	a798e1023c5f5349	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+vigilant	crc32-archive-sorted-sha256-16@1	a798e1023c5f5349	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 vimana	crc32-archive-sorted-sha256-16@1	c906548156714b66	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 viofight	crc32-archive-sorted-sha256-16@1	8b92cd2d0a3804bb	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 viostorm	crc32-archive-sorted-sha256-16@1	078b84e9eb40516d	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
@@ -1718,6 +1821,7 @@ wlstar	crc32-archive-sorted-sha256-16@1	02022a700ae98869	fbneo	1	0	windows-x64	v
 wmatch	crc32-archive-sorted-sha256-16@1	ad55550a61194825	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 wof	crc32-archive-sorted-sha256-16@1	248d3658289f2450	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 wof	crc32-archive-sorted-sha256-16@1	f7c17a0e403cd40f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
+wof	crc32-archive-sorted-sha256-16@1	f7c17a0e403cd40f	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228-emuelec
 wofa	crc32-archive-sorted-sha256-16@1	1088e4d312c31fbf	fbneo	1	0	windows-x64	v1.0.0.03 261224 GITa60bc9f	2026-12-28	mdm-20261228
 wofa	crc32-archive-sorted-sha256-16@1	1088e4d312c31fbf	mame2003_plus	1	0	windows-x64	b713018	2026-12-28	mdm-20261228
 wofa	crc32-archive-sorted-sha256-16@1	8e6db1eeb0220a5f	mamearcade	1	0	android-v8a		2026-12-25	arcade-pegasus-mame

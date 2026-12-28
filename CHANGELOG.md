@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0
+
+The first release. What changed since the last candidate:
+
+- `dat/l3/l3_results.tsv`: batch `mdm-20261228-emuelec`, 104 runs that started (fbneo 92, mamearcade 9,
+  mame2003_plus 3) on an EmuELEC arcade folder, PoniaMDM on Windows x64 with an FBNeo bios set. Sets FBNeo's dat
+  identified (55) are keyed by the archive's own content. Failed runs are not included.
+
 ## 1.0.0-rc12
 
 - L3 lookups try the archive's own content too (`find_exact`): runs recorded under `crc32-archive-…` count as this

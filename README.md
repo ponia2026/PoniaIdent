@@ -83,9 +83,9 @@ No answer pack (`poniaident.pidb`) is included: build one from your own dats (be
 
 ## Status
 
-1.0.0 release candidate 9 (`CHANGELOG.md` lists what each candidate changed). The engine and the command line tool are
-feature complete for zip archives; the JSON output may still change before 1.0.0. Design notes live in `docs/` on the
-author's machine and are deliberately not tracked in this repository.
+1.0.0, the first release (`CHANGELOG.md` lists what each version changed). The engine and the command line tool are
+feature complete for zip archives. Design notes live in `docs/` on the author's machine and are deliberately not
+tracked in this repository.
 
 ## Build and use
 
