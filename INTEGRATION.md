@@ -1,6 +1,6 @@
 # Integrating PoniaIdent (for PoniaEmu and other front ends)
 
-What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc11.
+What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc12.
 Data provenance and licensing for the files you ship are in [`Migration.md`](Migration.md). The core fields of
 the Ponia metadata file (`x-core`, `x-core-default`, `x-core-tested`, the `generator` line) are defined in
 [`METADATA.md`](METADATA.md).
@@ -380,7 +380,10 @@ results are a data file of this repository, like the L1 index.
   key however its zips are packed. Anything else uses `archive_hash`, what the archive holds
   (`crc32-archive-sorted-sha256-16@1`; folders, empty files and `.txt .nfo .md .dat .xml .json .ini .cfg` side files
   do not count). The key is always named after the **identified set**, never after the file name. An empty key
-  (nothing identified, a bios, a set name outside `[a-z0-9_]`) means the run is not recorded.
+  (nothing identified, a bios, a set name outside `[a-z0-9_]`) means the run is not recorded. Looking up, both keys
+  are tried (`find_exact`): the set hash, then the archive's own `archive_hash`. Either is this content's own runs
+  (scope `exact`). A run whose set key would come from FBNeo's dat is published under the archive key instead, so
+  the published results carry nothing derived from FBNeo data.
 - **The file.** `dat/l3/l3_results.tsv`, columns `romset hash_algo hash core ok fails target core_build last_run
   source`, one line per batch, content and core. `ok` counts runs where the core started the game and ran it, `fails`
   the others. Lines of one `(romset, hash_algo, hash, core)` add up. Verdicts: every run started `high`, some

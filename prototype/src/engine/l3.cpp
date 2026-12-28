@@ -309,6 +309,13 @@ L3Key l3_key_for(const Identification& result) {
     return key;
 }
 
+bool find_exact(const L3Results& results, const Identification& result, const L3Key& key, const std::string& core,
+                L3Verdict& out, const std::string& target) {
+    if (!key.hash.empty() && results.find(key.romset, key.hash_algo, key.hash, core, out, target)) return true;
+    if (key.romset.empty() || result.archive_hash.empty() || key.hash_algo == kArchiveHashAlgo) return false;
+    return results.find(key.romset, kArchiveHashAlgo, result.archive_hash, core, out, target);
+}
+
 void apply_l3(Identification& result, const L3Results& results, const std::string& target) {
     CoreChoice& choice = result.core_choice;
     if (results.empty() || choice.options.empty()) return;
@@ -321,7 +328,7 @@ void apply_l3(Identification& result, const L3Results& results, const std::strin
     for (CoreOption& option : choice.options) {
         L3Verdict verdict;
         // The exact content first; any version of the set only when this content has no line.
-        if (!results.find(key.romset, key.hash_algo, key.hash, option.core, verdict, target) &&
+        if (!find_exact(results, result, key, option.core, verdict, target) &&
             !results.find_rollup(key.romset, option.core, verdict, target)) {
             any_other = true;
             continue;

@@ -119,6 +119,13 @@ struct L3Key {
 };
 L3Key l3_key_for(const Identification& result);
 
+// The runs of exactly this content on `core`: under the key l3_key_for gives, else under the
+// archive's own content (kArchiveHashAlgo, the same file byte for byte), which a program may have
+// recorded instead (a set whose dat may not be published, an archive that was partial then). Both
+// are this content's own runs, so either answers with scope "exact".
+bool find_exact(const L3Results& results, const Identification& result, const L3Key& key, const std::string& core,
+                L3Verdict& out, const std::string& target = std::string());
+
 // Fills every core option's l3_verdict / l3_ok / l3_fails / l3_scope from `results` (the exact
 // content first, the rollup when there is none). A core every run started on ("high") goes first
 // (note l3_proven_on_core), a core no run started on ("fails") goes behind the others (note

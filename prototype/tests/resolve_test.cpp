@@ -328,6 +328,23 @@ int main() {
         check(std::string(l1.confidence) != "low" || r.confidence == "low", "confidence never rises");
     }
 
+    // A run recorded under the archive's own content counts as exact even when the archive is
+    // identified completely (its key is then the dat's set hash).
+    {
+        Identification id = identified("sf2", "sethash", {option("fbneo", true, 1.0)});
+        id.archive_hash = "archhash";
+        L3Results l3;
+        l3.load_text(std::string(kHeader) + "sf2\t" + kArchiveHashAlgo + "\tarchhash\tfbneo\t1\t0\n");
+        ResolveInput in;
+        in.path = "/roms/sf2.zip";
+        in.identification = &id;
+        in.l3 = &l3;
+        const Resolution r = resolve_core(in);
+        check(!r.options.empty() && r.options.front().core == "fbneo" && r.options.front().l3 == "high" &&
+                  r.options.front().l3_scope == "exact",
+              "the archive's own hash is an exact match, high");
+    }
+
     if (failures == 0) std::printf("resolve_test: ok\n");
     return failures == 0 ? 0 : 1;
 }

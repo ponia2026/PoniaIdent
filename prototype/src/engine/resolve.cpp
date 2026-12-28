@@ -150,8 +150,7 @@ std::vector<ResolvedCore> rank_cores(const ResolveInput& in, int cap, const L3Ke
             for (const std::string& core : universe) {
                 if (std::find(tested_cores.begin(), tested_cores.end(), core) != tested_cores.end()) continue;
                 L3Verdict verdict;
-                bool found =
-                    !key.hash.empty() && in.l3->find(key.romset, key.hash_algo, key.hash, core, verdict, target);
+                bool found = in.identification && find_exact(*in.l3, *in.identification, key, core, verdict, target);
                 if (!found && !romset.empty()) found = in.l3->find_rollup(romset, core, verdict, target);
                 if (!found) continue;
                 if (ResolvedCore* row = get(core)) record(*row, verdict);
