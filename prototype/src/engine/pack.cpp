@@ -15,11 +15,13 @@ namespace poniaident {
 namespace {
 
 constexpr char kMagic[4] = {'P', 'I', 'D', 'B'};
-constexpr std::uint32_t kFormatVersion = 1;
+// Version 2 adds a flags byte to every rom (bit 0: merge). Version 1 packs are still read.
+constexpr std::uint32_t kFormatVersion = 2;
+constexpr std::uint32_t kOldestVersion = 1;
 
 // Fixed sizes of the records, used to reject a count that cannot possibly fit the file.
 constexpr std::size_t kSetRecordBytes = 6 * 4 + 1 + 3 * 4;
-constexpr std::size_t kRomRecordBytes = 4 + 4 + 8;
+constexpr std::size_t kRomRecordBytes = 4 + 4 + 8;  // version 1; version 2 adds one byte
 
 class Writer {
 public:
@@ -133,6 +135,7 @@ bool write_pack(const std::string& path, const std::vector<PackSource>& sources,
                 body.u32(pool.add(rom.name));
                 body.u32(rom.crc);
                 body.u64(rom.size);
+                body.u8(rom.merge ? 1 : 0);
             }
         }
     }
@@ -195,7 +198,7 @@ bool read_pack_memory(const void* buffer, std::size_t length, std::vector<PackSo
 
     Reader in(data + sizeof kMagic, length - sizeof kMagic);
     const std::uint32_t version = in.u32();
-    if (version != kFormatVersion) {
+    if (version < kOldestVersion || version > kFormatVersion) {
         err = "answer pack format " + std::to_string(version) + " is not supported by this build";
         return false;
     }
@@ -243,7 +246,8 @@ bool read_pack_memory(const void* buffer, std::size_t length, std::vector<PackSo
             set.baddump = in.u32();
             set.nodump = in.u32();
             const std::uint32_t rom_count = in.u32();
-            if (!in.ok() || rom_count > in.remaining() / kRomRecordBytes) {
+            const std::size_t rom_bytes = kRomRecordBytes + (version >= 2 ? 1 : 0);
+            if (!in.ok() || rom_count > in.remaining() / rom_bytes) {
                 err = "damaged answer pack (roms)";
                 return false;
             }
@@ -254,6 +258,7 @@ bool read_pack_memory(const void* buffer, std::size_t length, std::vector<PackSo
                 rom.crc = in.u32();
                 rom.size = in.u64();
                 rom.has_crc = true;
+                if (version >= 2) rom.merge = (in.u8() & 1) != 0;
             }
         }
         if (!in.ok()) {

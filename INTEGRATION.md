@@ -1,6 +1,6 @@
 # Integrating PoniaIdent (for PoniaEmu and other front ends)
 
-What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc10.
+What PoniaIdent gives a front end, how to call it, and where the boundaries are. The version is 1.0.0-rc11.
 Data provenance and licensing for the files you ship are in [`Migration.md`](Migration.md). The core fields of
 the Ponia metadata file (`x-core`, `x-core-default`, `x-core-tested`, the `generator` line) are defined in
 [`METADATA.md`](METADATA.md).
@@ -192,8 +192,31 @@ search, bios folder included; `archives_near(archive)` is the command line's def
 to it), `identification` the L2 answer or null. Each result has `found` and `needed`: `no` (found, or L2 saw the archive
 complete as itself), `likely` (a bios that is nowhere: name it), `maybe` (a parent or device that is nowhere: name it
 only when the game does not start). Pass `nearby_archives(archive)` (names with their files) instead of the names to
-also get `found_at`, the file that was found, ready to hand to the core. Sound chips and cpu microcode with roms of their
+also get `found_at`, the file that was found, ready to hand to the core. With the L2 answer, a found dependency also
+has `incomplete_for`: per core (the dat of a candidate), the files that core's dat lists for this dependency that
+neither the archive nor the zip found holds (the zip's directory is read; nothing is unpacked). It is how "your
+`pgm.zip` is the MAME one, fbneo wants `ddp3_bios.u37`" shows before a run. A dat lists every bios revision and a core
+may use only some, so show it as a warning. Sound chips and cpu microcode with roms of their
 own (ym2413 and the like) are left out on purpose: no collection has them as separate files.
+
+**Preparing the core's system folder** (what PoniaMDM does for real runs; recommended for any front end):
+
+1. The bios folder the user names comes first: put its files into the core's system folder (a hard link, else a copy).
+2. Dependencies found next to the game (`found_at`) are added only when the system folder has no file of that name
+   yet. Never let one replace a file from the user's bios folder: a collection's own `pgm.zip` is often an older or
+   MAME-only one, and replacing the user's turns a game that ran into one that does not.
+3. Before each batch, compare the bios folder with the last sync (paths, names, sizes, modification times); when it
+   changed, empty the system folder's files and sync again, keeping the folders the cores made (settings, saves).
+
+**Telling a missing file from a core's log**: the core names the file, then `missing_by` of the candidate whose dat
+belongs to that core says whose it is.
+
+| Core | Message |
+|---|---|
+| FBNeo | `[FBNeo] ROM at index N with name X and CRC 0xY is required` |
+| MAME 2003-Plus | `[MAME 2003+] X NOT FOUND` (spacing varies) |
+| mamearcade | `X NOT FOUND (tried in a b)`, `X WRONG CHECKSUMS:` |
+| mame2010 | prints nothing when loading fails; `NOT FOUND (NO GOOD DUMP KNOWN)` is a warning, not a failure |
 
 - `classify` returns a reference **owned by the index**. It stays valid while the index lives and is not reloaded; copy
   the `Platform` if you keep it longer. After loading, the index is read only: any number of threads may call
@@ -295,6 +318,9 @@ ident.scan_tree(root, all, errors, sink);           // a folder tree, folder by 
 - `err` is an English sentence for logs, not a message code: it is not meant to be translated.
 - Threading: build and load on one thread, then `identify` / `scan_folder` / `scan_tree` are `const` and only read.
   Results (`Identification`) own all their strings and vectors and may be moved to another thread.
+- Pack format 2 keeps which roms a dat marks as merged from a parent or bios (`merge="..."`); that is how the roms of a
+  bios a dat names but does not describe (FBNeo's arcade dat has no `neogeo` or `pgm` set) are told from the game's
+  own. Format 1 packs still load, without that mark: rebuild them for the right owners.
 - The pack: `poniaident pack out.pidb --dat a.xml --dat b.xml`, or `prototype/tools/build_arcade_pack.py`, which records
   inputs and hashes in `dat/MANIFEST.json`. The arcade pack (MAME 0.289 + MAME 2003-Plus list, 56,395 sets) is 15.0 MB,
   loads in about 0.4 s with about 120 MB. It is versioned: an older engine refuses a newer pack, which means "no pack".
@@ -330,8 +356,12 @@ packages), every archive of `scan` / `identify` JSON also carries, so a desktop 
   `own: true` is a file of this set itself; otherwise `owner` is the parent or bios that defines the rom and whose zip
   did not supply it. Match the file names a core reports against it to tell a set that lacks its own files (`fails`)
   from a dependency that was not given (no run), as `METADATA.md` section 5 asks. `missing` only lists what is
-  missing: a file the archive holds is not in either list.
-- `dependencies`: the romsets the archive needs from the L1 table, `{name, kind, found, found_at, needed}`. `found`: a
+  missing: a file the archive holds is not in either list. The owner is looked up in every loaded dat, and a rom the
+  dat marks as merged belongs to the ancestor it names even when no dat describes that ancestor. L2 borrows only from
+  zips in the archive's own folder, so what an archive is (its best candidate, its `l3_key`) does not change with
+  what other folders hold.
+- `dependencies`: the romsets the archive needs from the L1 table, `{name, kind, found, found_at, needed,
+  incomplete_for}`. `incomplete_for`: `{core: [files]}`, see "L1: dependencies" above. `found`: a
   zip of that name is in the archive's folder or a folder next to it under the same root; `found_at` is that file (the
   one in the archive's own folder when there are several). `needed`: `no` (found, or L2
   matched the archive under its own name with nothing missing), `likely` (a bios that is nowhere: games without their

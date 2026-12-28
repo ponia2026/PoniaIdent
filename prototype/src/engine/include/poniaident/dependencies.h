@@ -24,6 +24,12 @@ struct DependencyNeed {
     //         carry those files, so this only matters when the game does not start
     std::string needed;
     std::string found_at;  // the file that was found (as listed), empty when none was
+    // Found, but short of what a core asks for: per core (the dat a candidate came from), the roms
+    // of this dependency the candidate's set lists that neither the archive nor the zip found
+    // supplied. A dat lists every bios revision while a core may want only some of them, so this is
+    // a warning ("your pgm.zip may not be enough for fbneo"), not a verdict. Needs the L2 answer
+    // with the folder pool (identify / scan).
+    std::vector<std::pair<std::string, std::vector<std::string>>> incomplete_for;
 };
 
 struct NearbyArchive {

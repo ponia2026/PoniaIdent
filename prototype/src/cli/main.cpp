@@ -37,7 +37,7 @@
 
 namespace {
 
-constexpr const char* kVersion = "1.0.0-rc10";
+constexpr const char* kVersion = "1.0.0-rc11";
 
 void print_usage() {
     std::printf(
@@ -388,7 +388,12 @@ std::string json_dependencies(const std::vector<poniaident::Dependency>& deps,
         const poniaident::DependencyNeed& need = needs[i];
         out += std::string(i ? "," : "") + "{\"name\":\"" + json_escape(need.name) + "\",\"kind\":\"" + need.kind +
                "\",\"found\":" + (need.found ? "true" : "false") + ",\"found_at\":\"" + json_escape(need.found_at) +
-               "\",\"needed\":\"" + need.needed + "\"}";
+               "\",\"needed\":\"" + need.needed + "\",\"incomplete_for\":{";
+        for (std::size_t k = 0; k < need.incomplete_for.size(); ++k) {
+            out += std::string(k ? "," : "") + "\"" + json_escape(need.incomplete_for[k].first) +
+                   "\":" + json_array(need.incomplete_for[k].second);
+        }
+        out += "}}";
     }
     out += "]";
     return out;

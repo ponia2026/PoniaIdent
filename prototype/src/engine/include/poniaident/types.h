@@ -26,6 +26,9 @@ struct RomDef {
     std::uint64_t size = 0;
     std::uint32_t crc = 0;
     bool has_crc = false;
+    // The dat lists the rom under the set but it is the same file as one of the parent or bios it
+    // borrows from (merge="..."): it lives in that zip in a split or merged collection.
+    bool merge = false;
 };
 
 // One game or machine as described by a dat file.
@@ -143,8 +146,16 @@ struct Candidate {
         std::string owner;
         bool own = false;
         bool bios = false;
+        std::uint64_t size = 0;  // what the dat says the rom is, to look for it in another zip
+        std::uint32_t crc = 0;
     };
     std::vector<MissingRom> missing_by;
+
+    // Every rom of a parent or bios this set lists that neither the archive nor that set's zip
+    // supplied, including bios revisions `missing` leaves out because the bios zip is there with
+    // others. Per dependency, it is what a core using this dat may still ask for
+    // (DependencyNeed::incomplete_for).
+    std::vector<MissingRom> unsupplied;
 };
 
 // One core the romset could be run with, and how well that was verified.

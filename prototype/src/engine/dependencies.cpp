@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
+#include <unordered_set>
+
+#include "zip_reader.h"
 
 namespace poniaident {
 namespace {
@@ -15,13 +18,38 @@ bool complete_as_itself(const Identification* identification) {
     return best && best->name_match && best->missing.empty() && !best->split_package && best->needs.empty();
 }
 
-DependencyNeed need_of(const Dependency& dep, const std::string* found_at, bool complete) {
+DependencyNeed need_of(const Dependency& dep, const std::string* found_at, bool complete,
+                       const Identification* identification) {
     DependencyNeed need;
     need.name = dep.name;
     need.kind = dep.kind;
     need.found = found_at != nullptr;
     if (found_at) need.found_at = *found_at;
     need.needed = need.found || complete ? "no" : (dep.kind == "bios" ? "likely" : "maybe");
+    if (need.found && identification) {
+        // The zip found may be in another folder than the archive, where L2 did not look: read its
+        // directory (no rom is decompressed) and keep what it lacks.
+        ZipArchive zip;
+        std::string err;
+        std::unordered_set<std::uint64_t> held;
+        if (read_zip(need.found_at, zip, err)) {
+            for (const ZipEntry& entry : zip.entries) held.insert((entry.size << 32) ^ entry.crc);
+        }
+        // One answer per core: the best candidate of each dat speaks for that core.
+        std::vector<std::string> seen;
+        for (const Candidate& candidate : identification->candidates) {
+            if (candidate.dat.empty() || std::find(seen.begin(), seen.end(), candidate.dat) != seen.end()) continue;
+            seen.push_back(candidate.dat);
+            std::vector<std::string> roms;
+            for (const Candidate::MissingRom& rom : candidate.unsupplied) {
+                if (rom.owner != dep.name || held.count((rom.size << 32) ^ rom.crc)) continue;
+                if (std::find(roms.begin(), roms.end(), rom.name) == roms.end()) {
+                    roms.push_back(rom.name);
+                }
+            }
+            if (!roms.empty()) need.incomplete_for.emplace_back(candidate.dat, std::move(roms));
+        }
+    }
     return need;
 }
 
@@ -35,7 +63,7 @@ std::vector<DependencyNeed> dependency_needs(const std::vector<Dependency>& deps
     static const std::string kNoPath;
     for (const Dependency& dep : deps) {
         const bool found = std::binary_search(nearby.begin(), nearby.end(), dep.name);
-        out.push_back(need_of(dep, found ? &kNoPath : nullptr, complete));
+        out.push_back(need_of(dep, found ? &kNoPath : nullptr, complete, identification));
     }
     return out;
 }
@@ -49,7 +77,7 @@ std::vector<DependencyNeed> dependency_needs(const std::vector<Dependency>& deps
         const auto it = std::lower_bound(nearby.begin(), nearby.end(), dep.name,
                                          [](const NearbyArchive& a, const std::string& name) { return a.name < name; });
         const bool found = it != nearby.end() && it->name == dep.name;
-        out.push_back(need_of(dep, found ? &it->path : nullptr, complete));
+        out.push_back(need_of(dep, found ? &it->path : nullptr, complete, identification));
     }
     return out;
 }
