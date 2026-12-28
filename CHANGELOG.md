@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0-rc12
+
+- L3 lookups try the archive's own content too (`find_exact`): runs recorded under `crc32-archive-…` count as this
+  content's own runs (scope `exact`, up to `high`) even when the archive is identified completely and its key is the
+  dat's set hash.
+- `dat/l3/l3_results.tsv`: batch `mdm-20261228`, 1,468 runs that started (fbneo 1,263, mamearcade 124,
+  mame2003_plus 81) made by PoniaMDM on Windows x64 with an FBNeo bios set, 1,430 lines. Sets FBNeo's dat identified
+  are keyed by the archive's own content, so no key is derived from FBNeo data. Failed runs of that batch are not
+  included (some failed for bios files that did not match the core).
+
 ## 1.0.0-rc11
 
 - Bios roms a dat names but does not describe are the bios', not the game's. FBNeo's arcade dat lists Neo Geo and
