@@ -199,6 +199,7 @@ bool read_dat(const std::string& path, std::vector<SetDef>& out, std::string& er
             rom.name = value;
             if (find_attr(tag, "size", value)) parse_decimal(value, rom.size);
             if (find_attr(tag, "crc", value)) rom.has_crc = parse_crc(value, rom.crc);
+            if (find_attr(tag, "merge", value) && !value.empty()) rom.merge = true;
             bool nodump = false;
             if (find_attr(tag, "status", value)) {
                 if (value == "nodump") {

@@ -88,19 +88,21 @@ bool set_defines_rom(const SetDef& set, const std::string& name) {
     return false;
 }
 
-// The set a missing rom really belongs to: the first ancestor that defines it, which is the
-// zip the user has to put next to this one. Falls back to the set itself.
-std::string owning_set_name(const SetDef& set, const DatIndex& index, const std::string& rom) {
-    const SetDef* walk = &set;
-    for (int depth = 0; depth < kAncestorDepth && walk; ++depth) {
-        const std::string next = !walk->parent.empty() ? walk->parent : walk->romof;
-        if (next.empty()) break;
-        const SetDef* ancestor = index.find(next);
-        if (!ancestor) break;
-        if (set_defines_rom(*ancestor, rom)) return ancestor->name;
-        walk = ancestor;
-    }
-    return set.name;
+struct RomOwner {
+    std::string name;   // the set the rom belongs to
+    bool own = false;   // that is the candidate's set itself
+    bool bios = false;  // that set is a bios
+};
+
+// A rom the archive lacks that belongs to a parent or bios, whether or not it counts as missing.
+void note_unsupplied(Candidate& candidate, const RomDef& def, const RomOwner& owner) {
+    Candidate::MissingRom rom;
+    rom.name = def.name;
+    rom.owner = owner.name;
+    rom.bios = owner.bios;
+    rom.size = def.size;
+    rom.crc = def.crc;
+    candidate.unsupplied.push_back(std::move(rom));
 }
 
 void note_missing(Candidate& candidate, const std::string& owner, bool bios) {
@@ -122,6 +124,19 @@ void note_missing_rom(Candidate& candidate, const std::string& name, const std::
     candidate.missing_by.push_back(std::move(rom));
 }
 
+// The size + crc keys of one zip, from its central directory (nothing is decompressed).
+bool load_zip_keys(const std::filesystem::path& path, std::unordered_set<std::uint64_t>& keys) {
+    ZipArchive archive;
+    std::string err;
+    if (!read_zip(path.string(), archive, err)) return false;
+    keys.reserve(archive.entries.size() * 2);
+    for (const ZipEntry& item : archive.entries) {
+        if (item.size == 0) continue;
+        keys.insert(rom_key(item.size, item.crc));
+    }
+    return true;
+}
+
 // Reads the central directory of every zip in a folder. No rom is decompressed, so this is
 // cheap even for a folder of a thousand archives, and it is what lets a set see the parent
 // and bios zips that sit next to it.
@@ -134,25 +149,21 @@ RomPool load_rom_pool(const std::filesystem::path& folder) {
         if (lower_extension(entry.path()) != ".zip") continue;
         std::error_code file_ec;
         if (!entry.is_regular_file(file_ec)) continue;
-        ZipArchive archive;
-        std::string err;
-        if (!read_zip(entry.path().string(), archive, err)) continue;
-        std::unordered_set<std::uint64_t>& keys = pool[to_lower_copy(file_stem(entry.path().string()))];
-        keys.reserve(archive.entries.size() * 2);
-        for (const ZipEntry& item : archive.entries) {
-            if (item.size == 0) continue;
-            keys.insert(rom_key(item.size, item.crc));
-        }
+        std::unordered_set<std::uint64_t> keys;
+        if (load_zip_keys(entry.path(), keys)) pool[to_lower_copy(file_stem(entry.path().string()))] = std::move(keys);
     }
     return pool;
 }
 
-RomLookup make_lookup(const RomPool& pool) {
-    return [&pool](const std::string& provider_set, const RomDef& rom, std::string& from) {
+// The zips of the archive's own folder, the only ones L2 borrows from: what an archive is (its
+// best candidate, its L3 key) must not change with what other folders hold. Whether a dependency
+// found in another folder is enough is answered separately (DependencyNeed::incomplete_for).
+RomLookup folder_lookup(const std::filesystem::path& folder) {
+    auto pool = std::make_shared<RomPool>(load_rom_pool(folder));
+    return [pool](const std::string& provider_set, const RomDef& rom, std::string& from) {
         if (!rom.has_crc) return false;
-        const auto it = pool.find(to_lower_copy(provider_set));
-        if (it == pool.end()) return false;
-        if (it->second.count(rom_key(rom.size, rom.crc)) == 0) return false;
+        const auto it = pool->find(to_lower_copy(provider_set));
+        if (it == pool->end() || it->second.count(rom_key(rom.size, rom.crc)) == 0) return false;
         from = provider_set + ".zip";
         return true;
     };
@@ -301,8 +312,7 @@ bool Identifier::identify(const std::string& archive_path, Identification& out,
     // own pool instead, to avoid reading the same directory once per archive.
     std::filesystem::path folder = std::filesystem::path(archive_path).parent_path();
     if (folder.empty()) folder = ".";
-    const RomPool pool = load_rom_pool(folder);
-    return identify(archive_path, out, err, make_lookup(pool));
+    return identify(archive_path, out, err, folder_lookup(folder));
 }
 
 bool Identifier::identify(const std::string& archive_path, Identification& out, std::string& err,
@@ -339,6 +349,52 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
     }
 
     std::vector<Candidate> candidates;
+
+    // A set named by a cloneof / romof: in the dat the candidate comes from, else in another loaded
+    // dat (FBNeo's arcade dat names neogeo and pgm as romof but does not describe them).
+    auto find_set = [this](const std::string& name, const DatIndex& own) -> const SetDef* {
+        if (const SetDef* found = own.find(name)) return found;
+        for (const auto& dat : impl_->dats) {
+            if (const SetDef* found = dat.index->find(name)) return found;
+        }
+        return nullptr;
+    };
+    // Whether the set `child` borrows from under `name` is a bios. A dat that describes it says so;
+    // otherwise a romof that is not also the cloneof is a bios by the listxml convention.
+    auto is_bios_set = [&find_set](const SetDef& child, const std::string& name, const DatIndex& own) {
+        if (const SetDef* found = find_set(name, own)) return found->is_bios;
+        return child.parent != name && child.romof == name;
+    };
+    // The set a missing rom belongs to: the first ancestor that defines it (in any loaded dat); a
+    // rom the dat marks as merged whose ancestor no dat describes belongs to the ancestor it names.
+    // Falls back to the set itself.
+    auto owner_of = [&find_set, &is_bios_set](const SetDef& set, const DatIndex& own, const RomDef& rom) {
+        RomOwner out;
+        const SetDef* walk = &set;
+        for (int depth = 0; depth < kAncestorDepth && walk; ++depth) {
+            const std::string next = !walk->parent.empty() ? walk->parent : walk->romof;
+            if (next.empty()) break;
+            const SetDef* ancestor = find_set(next, own);
+            if (!ancestor) {
+                if (rom.merge) {
+                    out.name = next;
+                    out.bios = is_bios_set(*walk, next, own);
+                    return out;
+                }
+                break;
+            }
+            if (set_defines_rom(*ancestor, rom.name)) {
+                out.name = ancestor->name;
+                out.bios = ancestor->is_bios;
+                return out;
+            }
+            walk = ancestor;
+        }
+        out.name = set.name;
+        out.own = true;
+        return out;
+    };
+
     for (std::size_t dat_rank = 0; dat_rank < impl_->dats.size(); ++dat_rank) {
         const DatIndex& index = *impl_->dats[dat_rank].index;
         const std::string& dat_core = impl_->dats[dat_rank].core;
@@ -392,71 +448,52 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
             // against the set when the bios zip is missing altogether.
             std::size_t bios_expected = 0;
             std::size_t bios_present = 0;
-            std::vector<std::string> bios_missing;
+            std::vector<std::pair<std::string, std::string>> bios_missing;  // rom, owning bios set
             std::vector<std::string> inherited_from;
             for (std::size_t r = 0; r < set->roms.size(); ++r) {
                 if (hit.rom_matched[r]) {
                     ++present;
                     continue;
                 }
-                if (!lookup) {
-                    candidate.missing.push_back(set->roms[r].name);
-                    note_missing_rom(candidate, set->roms[r].name, owning_set_name(*set, index, set->roms[r].name),
-                                     false);
-                    continue;
-                }
+                const RomDef& rom = set->roms[r];
+                const RomOwner owner = owner_of(*set, index, rom);
 
+                // Split romsets keep the parent's and the bios' files in their own zips: try every
+                // ancestor's zip by name, also when no loaded dat describes that ancestor.
                 bool borrowed = false;
-                const SetDef* current = set;
-                for (int depth = 0; depth < kAncestorDepth && current; ++depth) {
-                    const std::string next =
-                        !current->parent.empty() ? current->parent : current->romof;
-                    if (next.empty()) break;
-                    const SetDef* ancestor = index.find(next);
-                    if (!ancestor) break;
-
-                    std::string from;
-                    if (lookup(next, set->roms[r], from)) {
-                        ++candidate.inherited;
-                        ++present;
-                        if (ancestor->is_bios) {
-                            ++bios_expected;
-                            ++bios_present;
+                if (lookup) {
+                    const SetDef* current = set;
+                    for (int depth = 0; depth < kAncestorDepth && current; ++depth) {
+                        const std::string next = !current->parent.empty() ? current->parent : current->romof;
+                        if (next.empty()) break;
+                        std::string from;
+                        if (lookup(next, rom, from)) {
+                            ++candidate.inherited;
+                            ++present;
+                            if (is_bios_set(*current, next, index)) {
+                                ++bios_expected;
+                                ++bios_present;
+                            }
+                            if (std::find(inherited_from.begin(), inherited_from.end(), from) == inherited_from.end()) {
+                                inherited_from.push_back(from);
+                            }
+                            borrowed = true;
+                            break;
                         }
-                        if (std::find(inherited_from.begin(), inherited_from.end(), from) ==
-                            inherited_from.end()) {
-                            inherited_from.push_back(from);
-                        }
-                        borrowed = true;
-                        break;
+                        current = find_set(next, index);
                     }
-                    current = ancestor;
                 }
                 if (borrowed) continue;
 
-                // Not in this zip and not in the folder: is it a bios file at all?
-                bool is_bios_rom = false;
-                const SetDef* walk = set;
-                for (int depth = 0; depth < kAncestorDepth && walk; ++depth) {
-                    const std::string next =
-                        !walk->parent.empty() ? walk->parent : walk->romof;
-                    if (next.empty()) break;
-                    const SetDef* ancestor = index.find(next);
-                    if (!ancestor) break;
-                    if (ancestor->is_bios && set_defines_rom(*ancestor, set->roms[r].name)) {
-                        is_bios_rom = true;
-                        break;
-                    }
-                    walk = ancestor;
-                }
-                if (is_bios_rom) {
+                if (!owner.own) note_unsupplied(candidate, rom, owner);
+                if (owner.bios && lookup) {
+                    // Not in this zip and not in the bios zip: maybe only another revision of it.
                     ++bios_expected;
-                    bios_missing.push_back(set->roms[r].name);
+                    bios_missing.emplace_back(rom.name, owner.name);
                 } else {
-                    candidate.missing.push_back(set->roms[r].name);
-                    const std::string owner = owning_set_name(*set, index, set->roms[r].name);
-                    note_missing(candidate, owner, false);
-                    note_missing_rom(candidate, set->roms[r].name, owner, false);
+                    candidate.missing.push_back(rom.name);
+                    note_missing(candidate, owner.name, owner.bios);
+                    note_missing_rom(candidate, rom.name, owner.name, owner.bios);
                 }
             }
             candidate.inherited_from = std::move(inherited_from);
@@ -467,11 +504,10 @@ bool Identifier::identify(const std::string& archive_path, Identification& out, 
                 present -= bios_present;
             } else {
                 // No usable bios zip: report it, that is what the user has to fix.
-                for (std::string& name : bios_missing) {
-                    candidate.missing.push_back(name);
-                    const std::string owner = owning_set_name(*set, index, name);
-                    note_missing(candidate, owner, true);
-                    note_missing_rom(candidate, name, owner, true);
+                for (const auto& item : bios_missing) {
+                    candidate.missing.push_back(item.first);
+                    note_missing(candidate, item.second, true);
+                    note_missing_rom(candidate, item.first, item.second, true);
                 }
             }
 
@@ -1053,8 +1089,7 @@ bool Identifier::scan_folder(const std::string& folder, std::vector<Identificati
     std::sort(archives.begin(), archives.end());
 
     // One pass over the central directories is cheap and lets every set see its ancestors.
-    const RomPool pool = inherit ? load_rom_pool(folder) : RomPool();
-    const RomLookup lookup = inherit ? make_lookup(pool) : RomLookup();
+    const RomLookup lookup = inherit ? folder_lookup(folder) : RomLookup();
 
     out.clear();
     for (const fs::path& path : archives) {

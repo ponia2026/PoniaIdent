@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.0-rc11
+
+- Bios roms a dat names but does not describe are the bios', not the game's. FBNeo's arcade dat lists Neo Geo and
+  PGM games with `romof="neogeo"` / `"pgm"` and the bios files merged into the game, without a `neogeo` or `pgm` set:
+  `missing_by` reported those files as the game's own (`own: true`), which a front end following METADATA.md
+  section 5 would record as the core failing the game. Now the owner is looked up in every loaded dat, a rom marked
+  `merge` belongs to the ancestor it names, and an ancestor's zip is tried by name even when no dat describes it.
+- Answer pack format 2: every rom keeps its `merge` mark. Format 1 packs still load, without it; rebuild them.
+- `dependencies[].incomplete_for` (`DependencyNeed::incomplete_for`): for a dependency that was found, per core the
+  files that core's dat lists for it that neither the archive nor the zip found holds. It reads the found zip's
+  directory, also in another folder.
+- L2 borrows from zips in the archive's own folder only, so what an archive is does not depend on other folders.
+- Some sets now resolve to another dat's candidate (a set whose bios that dat does not describe is complete once the
+  bios zip is used); their `l3_key` changed. `dat/l3/l3_results.tsv` is re-keyed from the same 331 runs.
+- `METADATA.md` section 5: a dependency that was supplied but is short for the core (`incomplete_for`) counts as not
+  supplied: no run.
+- `INTEGRATION.md`: how to prepare a core's system folder, and the missing-file messages of each core.
+
 ## 1.0.0-rc10
 
 - `missing_by` on every candidate (`Candidate::MissingRom`, JSON): each missing rom with the set it belongs to (this

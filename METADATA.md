@@ -114,7 +114,13 @@ a program that records it writes the frames it ran (the `frames` column below).
   content and this is exactly what it should learn (a set one core's dat describes differently). Files
   that belong to a dependency the program did not supply say nothing about the core: no run. When the
   program cannot tell which, and the archive has dependencies that were not supplied (PoniaIdent's
-  `dependencies` with `found: false`), it writes nothing.
+  `dependencies` with `found: false`), it writes nothing. PoniaIdent's `missing_by` says whose each
+  missing file is.
+- **A dependency that was supplied but is short for this core is not supplied.** When the zip given
+  for a parent or bios lacks files this core's dat lists for it (PoniaIdent's
+  `dependencies[].incomplete_for` names the core) and the core reports one of those files, the run
+  says nothing about the core or the game: no run. L3 does not record which bios was used, so a run is
+  only written when the dependencies it needed were complete for that core.
 - Picture and sound are not judged: a black or still screen after 30 frames is still `ok`. Motion
   checks and pictures are for a person to look at, or for the program to decide how long to keep
   going; whether a game is good to play is a person's call, written as `x-core` with their
