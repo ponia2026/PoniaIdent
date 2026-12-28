@@ -1,6 +1,6 @@
 # PoniaIdent
 
-[English](README.md) | [简体中文](README.zh-Hans.md) | 繁體中文
+[English](README.md) | [简体中文](README.zh-CN.md) | 繁體中文
 
 街機與家用主機 ROM 收藏的辨識與 romset 稽核工具。
 
