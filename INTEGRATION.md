@@ -438,7 +438,10 @@ folder below it.
 
 ## Not covered yet
 
-- Only built and tested on Linux so far (Windows and Android builds are not verified).
+- **Arcade only beyond L0.** The L1 index comes from MAME's machine list, the answer pack from arcade dats and the L3
+  runs from arcade games: a console collection gets its declared core (L0) and nothing more, no content check and no
+  core order.
+- Built and tested by CI on Windows x64, Linux x86_64 and Linux arm64; Android builds are not verified.
 - L0 does not read an EmuELEC device's own `es_systems.cfg` / `es_settings.cfg`, nor ES gamelists outside the rom folders.
 - L1 has no record of which MAME version its index came from inside the `.pidx`; keep that next to the file.
 - No result cache in the engine: cache by path, size and modification time on your side.

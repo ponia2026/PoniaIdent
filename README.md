@@ -2,7 +2,10 @@
 
 English | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
 
-ROM library identification and romset audit tool for arcade and console collections.
+ROM library identification and romset audit tool for arcade collections.
+
+Console collections are only read for the core their front end declares (L0); content checks and the core order
+(L1 to L3) cover arcade romsets so far.
 
 Point it at a ROM folder and it tells you what each set actually is, which emulator core to run it with, and which
 ROMs are missing or come from a different romset version. Identification is content-based (SHA1 or CRC32 + size over
