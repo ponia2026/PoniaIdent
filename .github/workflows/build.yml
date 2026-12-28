@@ -113,8 +113,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l poniaident-*
+          # A tag with a "-" (v1.0.0-rc1) is a prerelease; a plain version (v1.0.0) is a release.
+          case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
           gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag $kind \
               --title "PoniaIdent ${GITHUB_REF_NAME#v}" --notes "See CHANGELOG.md."
           gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --clobber \
             poniaident-*-windows-x64.zip poniaident-*-linux-x86_64.tar.gz poniaident-*-linux-arm64.tar.gz
